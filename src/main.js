@@ -5,10 +5,8 @@ import { subscribePreferences } from './preferences.js';
 import { findSavedLevel, loadLevelCollection, loadLevelRuns } from './levels/collection.js';
 import { loadGameSave, restoreMoves, saveGame, scoreRun } from './levels/run-score.js';
 import { buildPuzzle, previewPuzzle } from './puzzle/index.js';
-import { findOpeningMove } from './puzzle/opening.js';
 import { availableSlides, hasEscaped, moveBlock, slideLimit, TARGET_ID } from './puzzle/rules.js';
-import { SLICE_VERSION, newSeed, normalizeSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
-import { axes } from './ui/axes.js';
+import { DEEP_SLICE_VERSION, SLICE_VERSION, newSeed, normalizeSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
 import { BoardView } from './ui/board-view.js';
 import { pieceLabel } from './ui/piece-label.js';
 import { gameMarkup, winMarkup } from './ui/game-markup.js';
@@ -39,11 +37,6 @@ let gameKey;
 let targetWorker;
 const saveStatus = byId('game-save-status');
 const blockedPanel = byId('board-blocked');
-const blockedMessage = byId('board-blocked-message');
-const openingButton = byId('board-opening');
-let hintBoard;
-let hintPiece;
-let opening;
 const timeline = byId('move-timeline');
 const checkIcon = icon('check');
 const crownIcon = icon('crown');
@@ -67,45 +60,6 @@ function pieceName(piece) {
   if (piece.id === TARGET_ID) return 'Target cube';
   return `${pieceLabel(piece.id)} (${piece.size.join(' × ')})`;
 }
-
-function updateBlockedPanel(piece, movable, won) {
-  const blocked = piece && !won && !movable.has(piece.id);
-  blockedPanel.hidden = !blocked;
-  if (!blocked || (hintBoard === board && hintPiece === piece.id)) return;
-  hintBoard = board;
-  hintPiece = piece.id;
-  opening = null;
-  blockedMessage.textContent = `${pieceLabel(piece.id)} has no room to slide.`;
-  openingButton.textContent = 'Show a move';
-  openingButton.hidden = movable.size === 0;
-}
-
-function formatDirection(move) {
-  const sign = move.distance < 0 ? '−' : '+';
-  const cells = Math.abs(move.distance);
-  return `${sign}${axes[move.axis]}${cells > 1 ? ` ${cells} cells` : ''}`;
-}
-
-openingButton.addEventListener('click', () => {
-  if (opening) {
-    const move = opening;
-    view.cancelDrag();
-    selectPiece(move.id);
-    view.flash(`Slide ${pieceLabel(move.id)} ${formatDirection(move)}.`);
-    (view.scene?.canvas ?? pieceSelect).focus({ preventScroll: true });
-    return;
-  }
-
-  opening = findOpeningMove(board, selected);
-  if (!opening) {
-    blockedMessage.textContent = 'No single move makes room for this piece.';
-    openingButton.hidden = true;
-    return;
-  }
-  const blocker = pieceLabel(opening.id);
-  blockedMessage.textContent = `Slide ${blocker} ${formatDirection(opening)} to free ${selected === TARGET_ID ? 'the target cube' : pieceLabel(selected)}.`;
-  openingButton.textContent = `Select ${blocker}`;
-});
 
 function renderScore(won) {
   const targetElement = byId('move-target');
@@ -175,9 +129,16 @@ function updateInterface() {
   timeline.value = moves.length;
   byId('timeline').hidden = timelineEnd === 0;
   byId('timeline-count').textContent = `${moves.length} / ${timelineEnd}`;
-  byId('axis-controls').hidden = !piece || won;
   byId('locate-red').disabled = won;
   const movable = new Set(availableSlides(board).map(move => move.id));
+  const canMove = movable.has(selected);
+  const blocked = piece && !won && !canMove;
+  byId('axis-controls').hidden = !canMove;
+  blockedPanel.hidden = !blocked;
+  if (blocked) {
+    const message = `${pieceLabel(piece.id)} has no room to slide.`;
+    if (blockedPanel.textContent !== message) blockedPanel.textContent = message;
+  }
   for (const [index, item] of board.pieces.entries()) {
     const text = pieceName(item);
     pieceSelect.options[index + 1].textContent = !won && !movable.has(item.id) ? `${text}, blocked` : text;
@@ -185,12 +146,11 @@ function updateInterface() {
   for (const button of moveButtons) {
     button.disabled = !piece || !slideLimit(board, selected, Number(button.dataset.axis), Number(button.dataset.direction));
   }
-  updateBlockedPanel(piece, movable, won);
   const help = byId('move-help');
   help.hidden = won;
   if (!piece) {
     help.textContent = `${movable.size} of ${board.pieces.length} pieces can move.`;
-  } else if (!movable.has(selected)) {
+  } else if (!canMove) {
     help.textContent = `${pieceLabel(selected)} is blocked. Move another block first.`;
   } else {
     const directions = moveButtons.filter(button => !button.disabled).map(button => button.textContent);
@@ -205,8 +165,17 @@ function selectPiece(id, options) {
   updateInterface();
 }
 
-function loadPuzzle(nextSpec, preparedBoard) {
-  const candidate = preparedBoard ?? buildPuzzle(nextSpec);
+function loadPuzzle(nextSpec, preparedLayout) {
+  const deep = nextSpec.version === DEEP_SLICE_VERSION;
+  const layout = preparedLayout ?? (deep ? previewPuzzle(nextSpec) : null);
+  if (deep && !layout.preflight.passed) {
+    if (!initial) loadPuzzle(readSpec(new URLSearchParams()));
+    const note = byId('seed-note');
+    note.hidden = false;
+    note.textContent = 'No deep layout for that seed. Try a different seed or pick a ranked level.';
+    return;
+  }
+  const candidate = layout?.board ?? buildPuzzle(nextSpec);
   view.cancelDrag();
   targetWorker?.terminate();
   targetWorker = null;
@@ -216,7 +185,7 @@ function loadPuzzle(nextSpec, preparedBoard) {
   initial = candidate;
   const ranked = findSavedLevel(spec);
   const saved = loadGameSave(gameKey);
-  target = ranked?.depth ?? saved.target;
+  target = layout?.depth ?? ranked?.depth ?? saved.target;
   bestMoves = saved.bestMoves;
   ({ board, history, moves } = restoreMoves(initial, saved.moves));
   future = [];
@@ -229,16 +198,17 @@ function loadPuzzle(nextSpec, preparedBoard) {
   const note = byId('seed-note');
   const defaults = specDefaults(spec.version);
   const custom = Object.keys(defaults).some(key => spec.constraints[key] !== defaults[key]);
-  if (spec.version === SLICE_VERSION) note.textContent = 'Sliced layout';
+  if (spec.version === DEEP_SLICE_VERSION) note.textContent = 'Deep slices';
+  else if (spec.version === SLICE_VERSION) note.textContent = 'Sliced layout';
   else note.textContent = spec.version === 1 ? 'Classic layout' : 'Using custom generator settings';
-  note.hidden = spec.version !== 1 && spec.version !== SLICE_VERSION && !custom;
+  note.hidden = spec.version === 2 && !custom;
   byId('lab-link').href = writeSpec({ ...spec, version: spec.version === 1 ? 2 : spec.version }, '/lab/');
   window.history.replaceState(null, '', gameKey);
 }
 
 function randomPuzzle() {
   const version = spec.version === 1 ? SLICE_VERSION : spec.version;
-  if (version !== SLICE_VERSION) {
+  if (version === 2) {
     loadPuzzle({ version, seed: newSeed(), constraints: spec.constraints });
     return;
   }
@@ -254,7 +224,7 @@ function randomPuzzle() {
     const next = { version, seed: newSeed(), constraints };
     const layout = previewPuzzle(next);
     if (layout.preflight.passed) {
-      loadPuzzle(next, layout.board);
+      loadPuzzle(next, layout);
       return;
     }
   }

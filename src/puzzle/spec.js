@@ -4,6 +4,7 @@ import { orientations } from './generation-tools.js';
 export const DEFAULT_SEED = 'BLOX-03';
 export const SCRAMBLE_SEED = 'BLOX-02';
 export const SLICE_VERSION = 5;
+export const DEEP_SLICE_VERSION = 6;
 export const SLICE_SEED = 'SLICE-01';
 export const SHAPES = {
   mixed: 'Mixed shapes',
@@ -30,6 +31,11 @@ export const DEFAULT_CONSTRAINTS = Object.freeze({
 export const DEFAULT_SLICE_CONSTRAINTS = Object.freeze({
   ...DEFAULT_CONSTRAINTS, fill: 81, scramble: 44,
 });
+export const DEEP_FILL_RANGE = [35, 87];
+export const DEEP_DEPTH_RANGE = [6, 128];
+const DEFAULT_DEEP_CONSTRAINTS = Object.freeze({
+  ...DEFAULT_SLICE_CONSTRAINTS, fill: 87, scramble: 128,
+});
 
 export function normalizeSliceConstraints(input = {}) {
   return normalizeConstraints({
@@ -37,6 +43,14 @@ export function normalizeSliceConstraints(input = {}) {
     fill: input.fill ?? DEFAULT_SLICE_CONSTRAINTS.fill,
     scramble: input.scramble ?? DEFAULT_SLICE_CONSTRAINTS.scramble,
   });
+}
+
+export function normalizeDeepConstraints(input = {}) {
+  return {
+    ...normalizeSliceConstraints(input),
+    fill: boundedInteger(input.fill, DEEP_FILL_RANGE, DEFAULT_DEEP_CONSTRAINTS.fill),
+    scramble: boundedInteger(input.scramble, DEEP_DEPTH_RANGE, DEFAULT_DEEP_CONSTRAINTS.scramble),
+  };
 }
 
 function boundedInteger(value, range, fallback) {
@@ -80,7 +94,8 @@ export function normalizeChamberConstraints(input = {}) {
 export function readSpec(params, { classicLinks = false } = {}) {
   const classic = classicLinks && params.has('seed') && !params.has('v')
     && !Object.keys(DEFAULT_CONSTRAINTS).some(key => params.has(key)) && !params.has('zones');
-  const version = classic ? 1 : params.get('v') === '2' ? 2 : SLICE_VERSION;
+  const requested = Number(params.get('v'));
+  const version = classic ? 1 : requested === 2 || requested === DEEP_SLICE_VERSION ? requested : SLICE_VERSION;
   const input = Object.fromEntries(params);
   return {
     version,
@@ -90,11 +105,13 @@ export function readSpec(params, { classicLinks = false } = {}) {
 }
 
 function normalizeSpecConstraints(version, input) {
+  if (version === DEEP_SLICE_VERSION) return normalizeDeepConstraints(input);
   if (version === SLICE_VERSION) return normalizeSliceConstraints(input);
   return normalizeConstraints(input);
 }
 
 export function specDefaults(version) {
+  if (version === DEEP_SLICE_VERSION) return DEFAULT_DEEP_CONSTRAINTS;
   if (version === SLICE_VERSION) return DEFAULT_SLICE_CONSTRAINTS;
   return DEFAULT_CONSTRAINTS;
 }
@@ -102,7 +119,7 @@ export function specDefaults(version) {
 export function writeSpec({ version, seed, constraints }, path = '/') {
   const params = new URLSearchParams({ seed });
   if (version !== 1) {
-    const current = version === 2 ? 2 : SLICE_VERSION;
+    const current = version === 2 || version === DEEP_SLICE_VERSION ? version : SLICE_VERSION;
     const defaults = specDefaults(current);
     const normalized = normalizeSpecConstraints(current, constraints);
     params.set('v', String(current));

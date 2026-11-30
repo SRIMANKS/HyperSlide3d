@@ -1,13 +1,18 @@
 import { archiveRanking, writeAtomic } from './save-level-run.js';
 import { parseArgs } from 'node:util';
 import { runSliceBatch } from '../src/puzzle/slices/batch.js';
-import { LEVELS_BATCH_MS, SLICE_SOLVE_BUDGET } from '../src/puzzle/slices/policy.js';
+import { DEEP_SEARCH, MAX_RANKED_LEVELS, SLICE_SEARCH, SLICE_SOLVE_BUDGET } from '../src/puzzle/slices/policy.js';
+import { DEEP_SLICE_VERSION, SLICE_VERSION } from '../src/puzzle/spec.js';
 
 const { values } = parseArgs({
   options: {
-    seconds: { type: 'string', default: String(LEVELS_BATCH_MS / 1_000) },
-    'solve-ms': { type: 'string', default: String(SLICE_SOLVE_BUDGET.maxMs) },
+    deep: { type: 'boolean' },
+    seconds: { type: 'string' },
+    'solve-ms': { type: 'string' },
     'max-nodes': { type: 'string', default: String(SLICE_SOLVE_BUDGET.maxNodes) },
+    'min-depth': { type: 'string' },
+    'max-depth': { type: 'string' },
+    'top-count': { type: 'string' },
     prefix: { type: 'string', default: 'SLICE-' },
     layout: { type: 'string' },
     out: { type: 'string' },
@@ -16,16 +21,25 @@ const { values } = parseArgs({
   },
 });
 
-function positiveInteger(name) {
-  const number = Number(values[name]);
+function positiveInteger(name, fallback) {
+  const number = Number(values[name] ?? fallback);
   if (!Number.isSafeInteger(number) || number <= 0) throw new Error(`--${name} must be a positive integer.`);
   return number;
 }
 
+const defaults = values.deep ? DEEP_SEARCH : SLICE_SEARCH;
+const topCount = positiveInteger('top-count', defaults.topCount);
+if (topCount > MAX_RANKED_LEVELS) throw new Error(`--top-count must be at most ${MAX_RANKED_LEVELS}.`);
+const min = positiveInteger('min-depth', defaults.depthRange.min);
+const max = values['max-depth'] == null ? defaults.depthRange.max : positiveInteger('max-depth');
+if (max != null && max < min) throw new Error('--max-depth must be at least --min-depth.');
 const result = runSliceBatch({
-  durationMs: 1_000 * positiveInteger('seconds'),
-  maxSolveMs: positiveInteger('solve-ms'),
+  version: values.deep ? DEEP_SLICE_VERSION : SLICE_VERSION,
+  durationMs: 1_000 * positiveInteger('seconds', defaults.durationMs / 1_000),
+  maxSolveMs: positiveInteger('solve-ms', defaults.maxSolveMs),
   maxNodes: positiveInteger('max-nodes'),
+  depthRange: { min, max },
+  topCount,
   prefix: values.prefix,
   constraints: values.layout ? Object.fromEntries(new URL(values.layout, 'http://localhost').searchParams) : undefined,
   progressEveryMs: 20_000,

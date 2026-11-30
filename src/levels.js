@@ -7,16 +7,20 @@ import { decodeArchive, encodeArchive } from './levels/archive-format.js';
 import { loadLevelRuns, saveLevelCollection, saveLevelRuns } from './levels/collection.js';
 import { loadGameSave, scoreRun } from './levels/run-score.js';
 import { previewPuzzle } from './puzzle/index.js';
-import { LEVEL_DEPTH_RANGE, LEVELS_BATCH_MS, SLICE_SOLVE_BUDGET } from './puzzle/slices/policy.js';
-import { normalizeSliceConstraints, writeSpec } from './puzzle/spec.js';
+import { DEEP_SEARCH, SLICE_SEARCH } from './puzzle/slices/policy.js';
+import { DEEP_SLICE_VERSION, SLICE_VERSION, readSpec, writeSpec } from './puzzle/spec.js';
 import { BoardView } from './ui/board-view.js';
 import { header } from './ui/shared.js';
 
 const number = new Intl.NumberFormat();
-const constraints = normalizeSliceConstraints(Object.fromEntries(new URLSearchParams(location.search)));
-const rangeLabel = `${LEVEL_DEPTH_RANGE.min}–${LEVEL_DEPTH_RANGE.max}`;
-const batchMinutes = LEVELS_BATCH_MS / 60_000;
-const solveSeconds = SLICE_SOLVE_BUDGET.maxMs / 1_000;
+const params = new URLSearchParams(location.search);
+const deep = params.get('v') !== String(SLICE_VERSION);
+if (deep) params.set('v', String(DEEP_SLICE_VERSION));
+const { version, constraints } = readSpec(params);
+const search = deep ? DEEP_SEARCH : SLICE_SEARCH;
+const rangeLabel = deep ? `${search.depthRange.min}+` : `${search.depthRange.min}–${search.depthRange.max}`;
+const batchMinutes = search.durationMs / 60_000;
+const solveSeconds = search.maxSolveMs / 1_000;
 
 document.querySelector('#app').innerHTML = `
   ${header('levels')}
@@ -24,7 +28,7 @@ document.querySelector('#app').innerHTML = `
     <section class="levels-hero">
       <div class="intro">
         <h1>Levels</h1>
-        <p>Play the three highest-ranked puzzles from a timed search of sliced layouts.</p>
+        <p>Play ranked puzzles with verified shortest solutions.</p>
       </div>
       <section class="batch-card" aria-labelledby="batch-heading">
         <div class="batch-heading">
@@ -33,14 +37,14 @@ document.querySelector('#app').innerHTML = `
           <button class="button" type="button" id="stop-batch" hidden>Stop search</button>
         </div>
         <div class="batch-progress">
-          <progress id="batch-progress" max="${LEVELS_BATCH_MS}" value="0" aria-label="Search progress"></progress>
+          <progress id="batch-progress" max="${search.durationMs}" value="0" aria-label="Search progress"></progress>
           <span class="batch-time" id="batch-time" aria-hidden="true"></span>
         </div>
         <div class="batch-counts" aria-label="Seed search counts">
           <div><span>Generated</span><strong id="batch-generated">0</strong></div>
           <div><span>Solved</span><strong id="batch-solved">0</strong></div>
           <div><span>Eligible</span><strong id="batch-eligible">0</strong></div>
-          <div><span>Failed slice checks</span><strong id="batch-skipped">0</strong></div>
+          <div><span>Skipped before solving</span><strong id="batch-skipped">0</strong></div>
         </div>
         <p class="batch-status" id="batch-status" role="status"></p>
       </section>
@@ -48,7 +52,7 @@ document.querySelector('#app').innerHTML = `
 
     <section class="ranked-levels" aria-label="Ranked levels">
       <div class="rank-list">
-        <div class="rank-heading"><h2>Top three</h2><p>Ranked by shortest solution and average alternative move directions along that solution.</p></div>
+        <div class="rank-heading"><h2>Rankings</h2><p>Ranked by shortest solution length and the number of available moves along that solution.</p></div>
         <div class="saved-library">
           <label for="saved-run">Saved ranking</label>
           <select id="saved-run"></select>
@@ -93,7 +97,8 @@ downloadRuns.addEventListener('change', () => {
 });
 const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
 let runs = loadLevelRuns();
-let activeRun = runs.find(run => run.batch.top.length) ?? runs[0];
+let activeRun = runs.find(run => run.batch.top[0]?.version === version)
+  ?? runs.find(run => run.batch.top.length) ?? runs[0];
 let collection = activeRun?.batch ?? { complete: false, top: [] };
 let snapshot = collection;
 let selected = null;
@@ -108,7 +113,7 @@ function formatTime(ms) {
 }
 
 function renderClock() {
-  const duration = snapshot?.durationMs ?? LEVELS_BATCH_MS;
+  const duration = snapshot?.durationMs ?? search.durationMs;
   const elapsed = worker ? performance.now() - startedAt : snapshot?.elapsedMs ?? 0;
   progress.max = duration;
   progress.value = Math.min(duration, elapsed);
@@ -119,7 +124,9 @@ function renderSummary() {
   for (const field of ['generated', 'solved', 'eligible']) {
     byId(`batch-${field}`).textContent = number.format(snapshot?.[field] ?? 0);
   }
-  byId('batch-skipped').textContent = number.format(snapshot?.rejected?.preflight ?? 0);
+  const skipped = snapshot?.attempted == null ? snapshot?.rejected?.preflight ?? 0
+    : snapshot.generated - snapshot.attempted;
+  byId('batch-skipped').textContent = number.format(skipped);
   renderClock();
 }
 
@@ -174,7 +181,8 @@ function renderRanked() {
 function renderRunPicker() {
   runPicker.replaceChildren(...runs.map(run => {
     const title = run.batch.top[0]?.seed ?? 'No eligible levels';
-    const when = run.savedAt ? shortDate.format(new Date(run.savedAt)) : run.id === 'built-in-clear' ? 'Included' : 'Previous run';
+    const when = run.savedAt ? shortDate.format(new Date(run.savedAt))
+      : run.id === 'previous-ranking' ? 'Previous run' : 'Included';
     return new Option(`${title} (${when})`, run.id);
   }));
   if (activeRun) runPicker.value = activeRun.id;
@@ -257,7 +265,7 @@ function startSearch() {
     showRun(run);
     if (downloadRuns.checked) {
       const name = filenamePart(run.batch.top[0]?.seed ?? 'Hyperslide3D');
-      downloadArchive([run], `${name}-top-three-${run.id.slice(0, 8)}.json`);
+      downloadArchive([run], `${name}-top-${run.batch.top.length}-${run.id.slice(0, 8)}.json`);
     }
     batchStatus.textContent = `Search complete. ${number.format(data.eligible)} eligible levels.`;
     archiveStatus.textContent = temporary
@@ -265,12 +273,12 @@ function startSearch() {
       : 'Ranking saved in this browser.';
   });
   const session = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
-  next.postMessage({ prefix: `SLICE-${session}-`, constraints });
+  next.postMessage({ ...search, version, prefix: `${deep ? 'DEEP' : 'SLICE'}-${session}-`, constraints });
 }
 
 startButton.addEventListener('click', startSearch);
 stopButton.addEventListener('click', () => {
-  snapshot = { ...snapshot, elapsedMs: Math.min(LEVELS_BATCH_MS, performance.now() - startedAt) };
+  snapshot = { ...snapshot, elapsedMs: Math.min(search.durationMs, performance.now() - startedAt) };
   endSearch();
   batchStatus.textContent = 'Search stopped. The last completed rankings are still available.';
   startButton.focus();

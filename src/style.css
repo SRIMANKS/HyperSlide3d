@@ -305,21 +305,11 @@ h1, h2, p { margin: 0; }
   right: auto;
   max-width: min(350px, calc(100% - 40px));
   padding: 9px 10px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px 9px;
   background: var(--surface);
   border: 1px solid var(--accent-line);
   border-radius: 9px;
   color: var(--ink);
   font-size: 13px;
-}
-.board-blocked .button {
-  min-height: 32px;
-  padding-inline: 8px;
-  background: var(--accent-soft);
-  color: var(--brand);
 }
 @media (max-width: 690px) {
   .board-blocked { top: 57px; left: 11px; max-width: calc(100% - 22px); }

@@ -10,6 +10,9 @@ export const PREFLIGHT_REASONS = {
   'open-route': 'The target cube can escape without moving any other block.',
   mobility: 'Fewer than two blocks can move at the start.',
   branching: 'Too many move directions are available at the start.',
+  packing: 'The seed could not pack enough blocks with these settings.',
+  'state-limit': 'The packed layout had too many reachable positions to map.',
+  'no-deep-start': 'No suitable starting position was found for this packing.',
 };
 
 export function moveDirections(moves) {

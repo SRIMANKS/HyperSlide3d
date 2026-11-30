@@ -8,7 +8,7 @@ import { REJECTION_LABELS } from './puzzle/chambers/policy.js';
 import { previewPuzzle } from './puzzle/index.js';
 import { volume } from './puzzle/generation-tools.js';
 import { TARGET_ID } from './puzzle/rules.js';
-import { BLOCK_VOLUMES, DEFAULT_CONSTRAINTS, FACES, LIMITS, SHAPES, SLICE_VERSION, newSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
+import { BLOCK_VOLUMES, DEFAULT_CONSTRAINTS, DEEP_DEPTH_RANGE, DEEP_FILL_RANGE, DEEP_SLICE_VERSION, FACES, LIMITS, SHAPES, SLICE_VERSION, newSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
 import { BoardView } from './ui/board-view.js';
 import { icon } from './ui/icons.js';
 import { SolverPanel, solverMarkup, solverPlayerMarkup } from './ui/solver-panel.js';
@@ -51,7 +51,7 @@ document.querySelector('#app').innerHTML = `
           <label for="generator-style">Generator style</label>
           <div class="lab-select">
             <select id="generator-style" name="v">
-              <option value="${SLICE_VERSION}">Sliced volume</option><option value="2">Open scramble</option>
+              <option value="${DEEP_SLICE_VERSION}">Deep slices</option><option value="${SLICE_VERSION}">Sliced volume</option><option value="2">Open scramble</option>
             </select>${icon('chevron')}
           </div>
         </div>
@@ -85,7 +85,7 @@ document.querySelector('#app').innerHTML = `
         ${slider('fill', 'Target fill', '%')}
         <div id="scramble-settings">
           ${slider('scramble', 'Scramble slides')}
-          <p class="field-hint">The generator starts with the target cube at the exit and makes legal slides inside the board. Reversing them opens a route back to the exit.</p>
+          <p class="field-hint" id="scramble-hint">The generator starts with the target cube at the exit and makes legal slides inside the board. Reversing them opens a route back to the exit.</p>
         </div>
         <div class="lab-form-actions">
           <button class="button primary" type="submit">Generate preview</button>
@@ -145,11 +145,18 @@ function updateSlider(input) {
 }
 
 function applyValues(spec) {
+  const deep = spec.version === DEEP_SLICE_VERSION;
   controls.seed.value = spec.seed;
   controls.v.value = spec.version;
-  byId('volume-hint').textContent = spec.version === SLICE_VERSION
+  byId('volume-hint').textContent = spec.version !== 2
     ? 'Kept slices become movable blocks. Unused cells are empty.'
     : 'The target cube always occupies one cell.';
+  controls.fill.max = (deep ? DEEP_FILL_RANGE : LIMITS.fill)[1];
+  controls.scramble.max = (deep ? DEEP_DEPTH_RANGE : LIMITS.scramble)[1];
+  document.querySelector('label[for="scramble"]').textContent = deep ? 'Maximum solution length' : 'Scramble slides';
+  byId('scramble-hint').textContent = deep
+    ? 'Search reachable positions and prefer the farthest start within this move limit.'
+    : 'The generator starts with the target cube at the exit and makes legal slides inside the board. Reversing them opens a route back to the exit.';
   for (const [key, value] of Object.entries(spec.constraints)) controls[key].value = value;
   updateSlider(controls.fill);
   updateSlider(controls.scramble);
@@ -173,7 +180,8 @@ function renderValidation(validation, error) {
   }
   const { accepted, reason, metrics, issues, branching } = validation;
   box.dataset.state = accepted ? 'accepted' : 'rejected';
-  const rejected = reason === 'preflight' ? 'Failed slice checks' : reason === 'depth' ? 'Outside the 10–15 move range' : REJECTION_LABELS[reason];
+  const depthLabel = solver.mode === 'deep' ? 'Below 20 moves' : 'Outside the 10–15 move range';
+  const rejected = reason === 'preflight' ? 'Failed slice checks' : reason === 'depth' ? depthLabel : REJECTION_LABELS[reason];
   heading.textContent = accepted
     ? 'Eligible for Levels'
     : rejected;
@@ -211,9 +219,10 @@ function generatePreview() {
   timer = null;
   const data = new FormData(form);
   const spec = readSpec(new URLSearchParams(data));
-  const { board, stats, preflight } = previewPuzzle(spec);
-  const sliced = spec.version === SLICE_VERSION;
-  const validationMode = sliced ? 'slice' : 'open';
+  const { board, stats, preflight, depth } = previewPuzzle(spec);
+  const deep = spec.version === DEEP_SLICE_VERSION;
+  const sliced = deep || spec.version === SLICE_VERSION;
+  const validationMode = deep ? 'deep' : sliced ? 'slice' : 'open';
   applyValues(spec);
   view.setBoard(board);
   playRoute = writeSpec(spec);
@@ -226,14 +235,16 @@ function generatePreview() {
   byId('placed-count').textContent = stats.blocks;
   const fill = Math.round(100 * stats.occupiedCells / stats.totalCells);
   byId('actual-fill').textContent = `${fill}%`;
-  byId('layout-secondary-label').textContent = 'Scramble slides';
-  byId('layout-secondary-value').textContent = `${stats.scrambleSlides} / ${spec.constraints.scramble}`;
+  byId('layout-secondary-label').textContent = deep ? 'Shortest exit' : 'Scramble slides';
+  byId('layout-secondary-value').textContent = deep ? (depth == null ? 'Unavailable' : `${depth} moves`)
+    : `${stats.scrambleSlides} / ${spec.constraints.scramble}`;
   byId('layout-last-label').textContent = sliced ? 'Empty cells' : 'Move lower bound';
   byId('layout-last-value').textContent = sliced ? stats.totalCells - stats.occupiedCells : `≥ ${stats.minMoves}`;
   const notes = [];
   const targetCells = Math.round(spec.constraints.fill / 100 * stats.totalCells);
   if (stats.occupiedCells < targetCells) notes.push(`Placed ${stats.occupiedCells} of ${targetCells} target cells with these block sizes.`);
-  if (stats.scrambleSlides < spec.constraints.scramble) notes.push('This layout used a shorter scramble.');
+  if (deep && depth == null) notes.push('Showing a regular slice preview. Try another seed for a deep layout.');
+  if (!deep && stats.scrambleSlides < spec.constraints.scramble) notes.push('This layout used a shorter scramble.');
   byId('layout-note').textContent = notes.join(' ');
   renderVolumes(board.pieces);
 }
@@ -247,9 +258,10 @@ form.addEventListener('input', event => {
   const { name } = event.target;
   if (event.target.type === 'range') updateSlider(event.target);
   if (name === 'v') {
-    const defaults = specDefaults(Number(controls.v.value));
-    controls.fill.value = defaults.fill;
-    if (defaults.scramble) controls.scramble.value = defaults.scramble;
+    const version = Number(controls.v.value);
+    const defaults = specDefaults(version);
+    const spec = readSpec(new URLSearchParams(new FormData(form)));
+    applyValues({ ...spec, constraints: { ...spec.constraints, fill: defaults.fill, scramble: defaults.scramble } });
   }
   if (Number(controls.minCells.value) > Number(controls.maxCells.value)) {
     if (name === 'minCells') controls.maxCells.value = controls.minCells.value;

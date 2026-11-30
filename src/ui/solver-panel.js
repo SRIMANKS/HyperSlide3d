@@ -1,4 +1,4 @@
-import { SLICE_SOLVE_BUDGET } from '../puzzle/slices/policy.js';
+import { DEEP_SEARCH, SLICE_SOLVE_BUDGET } from '../puzzle/slices/policy.js';
 import { moveBlock } from '../puzzle/rules.js';
 import { DEFAULT_SOLVE_BUDGET } from '../puzzle/solver/budget.js';
 import { CELL_COUNT } from '../puzzle/grid.js';
@@ -87,11 +87,12 @@ export class SolverPanel {
   }
 
   setLayout(board, { mode = 'open', preflight } = {}) {
+    this.preflight = preflight;
     this.stop();
     this.board = board;
-    this.preflight = preflight;
     if (this.mode !== mode) {
-      const budget = mode === 'slice' ? SLICE_SOLVE_BUDGET : DEFAULT_SOLVE_BUDGET;
+      const budget = mode === 'deep' ? { ...SLICE_SOLVE_BUDGET, maxMs: DEEP_SEARCH.maxSolveMs }
+        : mode === 'slice' ? SLICE_SOLVE_BUDGET : DEFAULT_SOLVE_BUDGET;
       this.form.elements.maxNodes.max = mode === 'open' ? 1_000_000 : budget.maxNodes;
       this.form.elements.maxMs.max = mode === 'open' ? 10_000 : budget.maxMs;
       this.form.elements.maxNodes.value = budget.maxNodes;

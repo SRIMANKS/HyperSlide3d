@@ -1,11 +1,13 @@
-import { normalizeSeed, normalizeSliceConstraints, SLICE_VERSION, writeSpec } from '../puzzle/spec.js';
+import { normalizeSeed, normalizeDeepConstraints, normalizeSliceConstraints, DEEP_SLICE_VERSION, SLICE_VERSION, writeSpec } from '../puzzle/spec.js';
+import { MAX_RANKED_LEVELS } from '../puzzle/slices/policy.js';
 
 const FORMAT = 'blox-level-archive';
 const SCHEMA_VERSION = 1;
 
 function isRankedLevel(level) {
-  if (level?.version !== SLICE_VERSION || !level.constraints) return false;
-  const normalized = normalizeSliceConstraints(level.constraints);
+  if (!level?.constraints || ![SLICE_VERSION, DEEP_SLICE_VERSION].includes(level.version)) return false;
+  const normalized = level.version === DEEP_SLICE_VERSION
+    ? normalizeDeepConstraints(level.constraints) : normalizeSliceConstraints(level.constraints);
   return typeof level.seed === 'string' && level.seed.length > 0 && normalizeSeed(level.seed) === level.seed
     && Object.entries(normalized).every(([key, value]) => level.constraints[key] === value)
     && Number.isInteger(level.depth) && level.depth > 0
@@ -20,7 +22,7 @@ export function isSavedRun(run) {
     && batch?.complete === true
     && ['elapsedMs', 'durationMs', 'generated', 'solved', 'eligible'].every(key =>
       batch[key] == null || (Number.isFinite(batch[key]) && batch[key] >= 0))
-    && Array.isArray(batch.top) && batch.top.length <= 3
+    && Array.isArray(batch.top) && batch.top.length <= MAX_RANKED_LEVELS
     && batch.top.every(isRankedLevel) && new Set(batch.top.map(level => writeSpec(level))).size === batch.top.length;
 }
 

@@ -31,12 +31,7 @@ function boardMarkup(previewOnly, overlay) {
             </div>
           `}
         </div>
-        ${previewOnly ? '' : `
-          <div class="board-blocked" id="board-blocked" hidden>
-            <p id="board-blocked-message" role="status"></p>
-            <button class="button" id="board-opening" type="button">Show a move</button>
-          </div>
-        `}
+        ${previewOnly ? '' : '<p class="board-blocked" id="board-blocked" role="status" hidden></p>'}
         <span class="board-status" role="status"></span>
         ${overlay}
       </div>

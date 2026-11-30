@@ -31,7 +31,7 @@ export function evaluateSlice(layout, {
   const verification = validateLevel(layout.board, { maxNodes, maxMs, balanceFrontiers: true });
   if (!verification.accepted) return verification;
   const depth = verification.solution.moveCount;
-  if (depth < depthRange.min || depth > depthRange.max) {
+  if (depth < depthRange.min || (depthRange.max != null && depth > depthRange.max)) {
     return { ...verification, accepted: false, reason: 'depth' };
   }
   const branching = solutionBranching(layout.board, verification.solution.path);
@@ -39,7 +39,7 @@ export function evaluateSlice(layout, {
   return { ...verification, depth, branching, score };
 }
 
-export function rankLevels(levels) {
+export function rankLevels(levels, limit = 3) {
   return [...levels].sort((a, b) => b.score - a.score || b.depth - a.depth
-    || b.branching - a.branching || a.seed.localeCompare(b.seed)).slice(0, 3);
+    || b.branching - a.branching || a.seed.localeCompare(b.seed)).slice(0, limit);
 }

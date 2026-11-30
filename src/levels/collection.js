@@ -1,10 +1,12 @@
 import { SLICE_VERSION, writeSpec } from '../puzzle/spec.js';
 import { isSavedRun, makeSavedRun } from './archive-format.js';
 import curated from './curated.json' with { type: 'json' };
+import deepArchive from './deep-collection.json' with { type: 'json' };
 
 const prefix = `blox-ranked-run-v${SLICE_VERSION}:`;
 const legacyKey = `blox-levels-v${SLICE_VERSION}`;
 const builtIn = { id: 'built-in-clear', savedAt: null, batch: curated };
+const builtInDeep = { ...deepArchive.runs[0], savedAt: null };
 const memory = new Map();
 
 function readLocalRuns() {
@@ -30,17 +32,18 @@ function readLocalRuns() {
 
 export function loadLevelRuns() {
   const runs = new Map();
-  for (const run of [builtIn, ...readLocalRuns(), ...memory.values()]) {
+  for (const run of [builtIn, builtInDeep, ...readLocalRuns(), ...memory.values()]) {
     if (isSavedRun(run) && !runs.has(run.id)) runs.set(run.id, run);
   }
   return [...runs.values()].sort((a, b) => {
     const byDate = (b.savedAt ?? '').localeCompare(a.savedAt ?? '');
-    return byDate || Number(a.id === builtIn.id) - Number(b.id === builtIn.id);
+    return byDate || Number(a.id === builtIn.id || a.id === builtInDeep.id)
+      - Number(b.id === builtIn.id || b.id === builtInDeep.id);
   });
 }
 
 export function loadLevelCollection() {
-  const runs = loadLevelRuns();
+  const runs = loadLevelRuns().filter(run => run.id !== builtInDeep.id);
   return (runs.find(run => run.batch.top.length)?.batch ?? runs[0]?.batch)
     ?? { complete: false, top: [] };
 }

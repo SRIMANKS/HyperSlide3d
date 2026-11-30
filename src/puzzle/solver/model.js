@@ -143,6 +143,16 @@ export function moveAnchor(positions, group, slot, to) {
   return next;
 }
 
+export function* concreteSlides(model, node) {
+  for (const [slot, from] of node.positions.entries()) {
+    const group = model.slotGroups[slot];
+    const others = node.occupied ^ group.masks[from];
+    for (const slide of group.slides[from]) {
+      if (!(slide.swept & others)) yield { slot, group, others, slide };
+    }
+  }
+}
+
 function reachesExit(start, exit, blocked) {
   if (!blocked) return true;
   let reached = CELL_MASKS[start];

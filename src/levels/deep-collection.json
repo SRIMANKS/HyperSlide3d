@@ -1,0 +1,240 @@
+{
+  "format": "blox-level-archive",
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "id": "55d61501-670b-40cb-a173-ed1692fb123e",
+      "savedAt": "2026-11-30T20:26:19.595Z",
+      "batch": {
+        "complete": true,
+        "elapsedMs": 600002.094,
+        "durationMs": 600000,
+        "generated": 86395,
+        "attempted": 3414,
+        "solved": 3414,
+        "eligible": 3413,
+        "rejected": {
+          "state-limit": 43178,
+          "depth": 29599,
+          "no-deep-start": 10198,
+          "duplicate": 6,
+          "empty-fluff": 1
+        },
+        "preflightIssues": {},
+        "lengths": {
+          "20": 586,
+          "21": 482,
+          "22": 408,
+          "23": 346,
+          "24": 244,
+          "25": 238,
+          "26": 202,
+          "27": 154,
+          "28": 141,
+          "29": 114,
+          "30": 78,
+          "31": 77,
+          "32": 43,
+          "33": 62,
+          "34": 36,
+          "35": 21,
+          "36": 27,
+          "37": 34,
+          "38": 20,
+          "39": 16,
+          "40": 9,
+          "41": 11,
+          "42": 14,
+          "43": 9,
+          "44": 11,
+          "45": 7,
+          "46": 4,
+          "47": 1,
+          "48": 3,
+          "50": 2,
+          "51": 2,
+          "52": 4,
+          "54": 1,
+          "55": 1,
+          "56": 1,
+          "57": 1,
+          "59": 1,
+          "60": 1,
+          "63": 1,
+          "67": 1
+        },
+        "averageGenerationMs": 6.691626612755332,
+        "averageSolveMs": 6.103479748096029,
+        "maxSolveMs": 8000,
+        "maxNodes": 100000,
+        "depthRange": {
+          "min": 20,
+          "max": null
+        },
+        "version": 6,
+        "top": [
+          {
+            "seed": "DEEP-261201-62190",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 67,
+            "branching": 2.3582089552238807,
+            "score": 69.6215380011389,
+            "blocks": 13
+          },
+          {
+            "seed": "DEEP-261201-70178",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 63,
+            "branching": 2.8253968253968256,
+            "score": 65.90341411909506,
+            "blocks": 9
+          },
+          {
+            "seed": "DEEP-261201-80170",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 60,
+            "branching": 2.0833333333333335,
+            "score": 62.43673629736169,
+            "blocks": 10
+          },
+          {
+            "seed": "DEEP-261201-66607",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 59,
+            "branching": 3.864406779661017,
+            "score": 62.42339581597077,
+            "blocks": 11
+          },
+          {
+            "seed": "DEEP-261201-11054",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 57,
+            "branching": 2.8947368421052633,
+            "score": 59.94228877827805,
+            "blocks": 11
+          },
+          {
+            "seed": "DEEP-261201-4453",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 56,
+            "branching": 2.517857142857143,
+            "score": 58.722045346098156,
+            "blocks": 10
+          },
+          {
+            "seed": "DEEP-261201-27450",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 55,
+            "branching": 3.6,
+            "score": 58.302450791754474,
+            "blocks": 10
+          },
+          {
+            "seed": "DEEP-261201-66592",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 54,
+            "branching": 3.2962962962962963,
+            "score": 57.15464023944615,
+            "blocks": 12
+          },
+          {
+            "seed": "DEEP-261201-25917",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 52,
+            "branching": 3.519230769230769,
+            "score": 55.26411584263586,
+            "blocks": 15
+          },
+          {
+            "seed": "DEEP-261201-53515",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 52,
+            "branching": 3,
+            "score": 55,
+            "blocks": 11
+          }
+        ]
+      }
+    }
+  ]
+}

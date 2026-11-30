@@ -1,5 +1,5 @@
 import { cellIndex } from '../grid.js';
-import { compilePuzzle, frozenDeadEnd, isExactUndo, moveAnchor, OUTSIDE, packPositions } from './model.js';
+import { compilePuzzle, concreteSlides, frozenDeadEnd, isExactUndo, moveAnchor, OUTSIDE, packPositions } from './model.js';
 import { exitPatterns, matches, packPattern, predecessors } from './backward.js';
 import { makeIntersectionIndex } from './search-index.js';
 
@@ -13,18 +13,15 @@ function budgetValue(value, fallback) {
 }
 
 function* successors(model, node) {
-  for (const [slot, from] of node.positions.entries()) {
-    const group = model.slotGroups[slot];
-    const others = node.occupied ^ group.masks[from];
-    for (const { to, axis, distance, swept, mask } of group.slides[from]) {
-      if ((swept & others) || isExactUndo(node.move, from, to)) continue;
-      yield {
-        positions: moveAnchor(node.positions, group, slot, to),
-        occupied: others | mask,
-        parent: node,
-        move: { from, to, axis, distance },
-      };
-    }
+  for (const { slot, group, others, slide } of concreteSlides(model, node)) {
+    const { from, to, axis, distance, mask } = slide;
+    if (isExactUndo(node.move, from, to)) continue;
+    yield {
+      positions: moveAnchor(node.positions, group, slot, to),
+      occupied: others | mask,
+      parent: node,
+      move: { from, to, axis, distance },
+    };
   }
 }
 
