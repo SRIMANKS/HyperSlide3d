@@ -1,0 +1,99 @@
+{
+  "format": "blox-level-archive",
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "id": "built-in-clear",
+      "savedAt": null,
+      "batch": {
+        "complete": true,
+        "elapsedMs": 300003.289125,
+        "durationMs": 300000,
+        "generated": 9762,
+        "attempted": 9761,
+        "solved": 9748,
+        "eligible": 422,
+        "rejected": {
+          "depth": 6877,
+          "trivial": 2107,
+          "empty-fluff": 342,
+          "timeout": 13,
+          "deadline": 1
+        },
+        "preflightIssues": {},
+        "lengths": {
+          "4": 492,
+          "5": 1958,
+          "6": 2806,
+          "7": 2216,
+          "8": 1245,
+          "9": 603,
+          "10": 272,
+          "11": 100,
+          "12": 37,
+          "13": 13,
+          "14": 5,
+          "16": 1
+        },
+        "averageGenerationMs": 3.7744219830977084,
+        "averageSolveMs": 26.927051054400042,
+        "maxSolveMs": 5000,
+        "maxNodes": 100000,
+        "depthRange": {
+          "min": 10,
+          "max": 15
+        },
+        "top": [
+          {
+            "seed": "CLEAR-24",
+            "version": 5,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 81,
+              "scramble": 44,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 14,
+            "branching": 7.857142857142857,
+            "score": 18.720262082493907,
+            "blocks": 12
+          },
+          {
+            "seed": "CLEAR-1969",
+            "version": 5,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 81,
+              "scramble": 44,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 14,
+            "branching": 7.428571428571429,
+            "score": 18.612932190956357,
+            "blocks": 12
+          },
+          {
+            "seed": "CLEAR-346",
+            "version": 5,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 81,
+              "scramble": 44,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 14,
+            "branching": 5.928571428571429,
+            "score": 18.188836880194287,
+            "blocks": 11
+          }
+        ]
+      }
+    }
+  ]
+}
