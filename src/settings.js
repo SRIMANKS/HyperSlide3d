@@ -2,48 +2,69 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
 import './settings.css';
-import { palettes } from './palettes.js';
-import { defaultPreferences, savePreferences, subscribePreferences, themes } from './preferences.js';
+import { assignPieceColors, palettes } from './palettes.js';
+import {
+  boardAppearance, boardBackgrounds, boardPatterns, defaultPreferences, exitGlows,
+  savePreferences, subscribePreferences,
+} from './preferences.js';
+import { generateSlicedLayout } from './puzzle/slices/generator.js';
+import { PuzzleScene } from './scene.js';
 import { planes } from './ui/axes.js';
 import { header } from './ui/shared.js';
 
-const labelOf = value => value[0].toUpperCase() + value.slice(1);
-const themeChoices = themes.map(theme => `
-  <label class="theme-choice">
-    <input type="radio" name="theme" value="${theme}">
-    <span class="theme-card">
-      <span class="theme-sample theme-sample-${theme}" aria-hidden="true"><span></span><span></span></span>
-      <span class="theme-label">${labelOf(theme)}</span>
-    </span>
-  </label>
-`).join('');
-const paletteChoices = Object.entries(palettes).map(([id, { name, swatches }]) => `
+const previewBoard = generateSlicedLayout('CLEAR-24').board;
+const paletteChoices = Object.entries(palettes).map(([id, palette]) => `
   <label class="theme-choice">
     <input type="radio" name="palette" value="${id}">
-    <span class="theme-card">
+    <span class="palette-choice">
       <span class="palette-swatches" aria-hidden="true">
-        ${swatches.map(color => `<span style="background:${color}"></span>`).join('')}
+        ${[...assignPieceColors(previewBoard.pieces, palette).values()]
+          .map(color => `<span style="background:${color}"></span>`).join('')}
       </span>
-      <span class="theme-label">${name}</span>
+      <span class="palette-name">${palette.name}</span>
+      <span class="palette-description">${palette.description}</span>
     </span>
   </label>
 `).join('');
 
 document.querySelector('#app').innerHTML = `
-  ${header('3D sliding puzzle', '<a class="button" href="/">Game</a><a class="button" href="/levels/">Levels</a><a class="button" href="/lab/">Generator lab</a>', { settings: true })}
+  ${header('settings')}
   <main class="settings-page">
-    <div class="intro settings-intro"><h1>Settings<span>.</span></h1></div>
+    <div class="intro settings-intro">
+      <h1>Settings</h1>
+      <figure class="settings-preview">
+        <div id="settings-board" class="board-surface"></div>
+        <figcaption>Board preview <span>CLEAR-24</span></figcaption>
+      </figure>
+    </div>
     <form id="preferences" class="settings-form">
       <section class="settings-section" aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">Appearance</h2>
-        <fieldset class="theme-field">
-          <legend>Light or dark</legend>
-          <div class="theme-choices">${themeChoices}</div>
-        </fieldset>
         <fieldset class="theme-field palette-field">
-          <legend>Color palette</legend>
-          <div class="theme-choices">${paletteChoices}</div>
+          <legend>Cube colors</legend>
+          <div class="palette-choices">${paletteChoices}</div>
         </fieldset>
+        <div class="setting-row">
+          <label for="board-background">Board background</label>
+          <select id="board-background" name="boardBackground">
+            ${Object.entries(boardBackgrounds).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="board-pattern">Backdrop pattern</label>
+          <select id="board-pattern" name="boardPattern">
+            ${Object.entries(boardPatterns).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="exit-glow">Exit glow</label>
+          <div class="glow-controls">
+            <input id="glow-color" type="color" name="glowColor" aria-label="Custom exit glow color" hidden>
+            <select id="exit-glow" name="exitGlow">
+              ${Object.entries(exitGlows).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
       </section>
       <section class="settings-section" aria-labelledby="board-heading">
         <h2 id="board-heading">Puzzle board</h2>
@@ -87,21 +108,36 @@ document.querySelector('#app').innerHTML = `
 
 const form = document.getElementById('preferences');
 const status = document.getElementById('preferences-status');
+const colorInput = document.getElementById('glow-color');
+const previewRoot = document.getElementById('settings-board');
+let preview;
+try {
+  preview = new PuzzleScene(previewRoot);
+  preview.canvas.tabIndex = -1;
+  preview.canvas.setAttribute('aria-label', 'Live appearance preview of CLEAR-24');
+} catch {
+  previewRoot.textContent = 'Board preview requires WebGL 2.';
+}
 
-subscribePreferences(preferences => {
+subscribePreferences((preferences, palette) => {
   for (const [name, value] of Object.entries(preferences)) {
     const field = form.elements.namedItem(name);
     if (typeof value === 'boolean') field.checked = value;
     else field.value = value;
   }
+  colorInput.hidden = preferences.exitGlow !== 'custom';
+  preview?.setDisplay(boardAppearance(preferences, palette));
 });
+if (preview) preview.setBoard(previewBoard);
 
 form.addEventListener('submit', event => event.preventDefault());
-form.addEventListener('change', ({ target: field }) => {
+function updateField(field) {
   const value = field.type === 'checkbox' ? field.checked : field.value;
   const saved = savePreferences({ [field.name]: value });
   status.textContent = saved ? 'Settings saved.' : 'Settings applied for this page.';
-});
+}
+form.addEventListener('change', ({ target }) => updateField(target));
+colorInput.addEventListener('input', () => updateField(colorInput));
 document.getElementById('restore-preferences').addEventListener('click', () => {
   const saved = savePreferences(defaultPreferences);
   status.textContent = saved ? 'Defaults restored.' : 'Defaults applied for this page.';

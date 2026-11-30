@@ -3,14 +3,34 @@ import { planes } from './ui/axes.js';
 
 const storageKey = 'blox-preferences-v1';
 const legacyDownloadKey = 'blox-download-rankings';
-const darkMode = matchMedia('(prefers-color-scheme: dark)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const listeners = new Set();
 
-export const themes = ['system', 'light', 'dark'];
+export const boardBackgrounds = {
+  graphite: 'Graphite',
+  black: 'Black',
+  paper: 'Paper',
+};
+export const boardPatterns = {
+  plain: 'Plain',
+  dots: 'Dots',
+  grid: 'Graph paper',
+  ruled: 'Ruled',
+};
+export const exitGlows = {
+  amber: 'Warm yellow',
+  mint: 'Mint',
+  ice: 'Ice blue',
+  custom: 'Custom',
+  off: 'Off',
+};
+const glowColors = { amber: '#ffcf56', mint: '#7eeaba', ice: '#8dccff' };
 export const defaultPreferences = Object.freeze({
-  theme: 'system',
   palette: defaultPalette,
+  boardBackground: 'graphite',
+  boardPattern: 'dots',
+  exitGlow: 'amber',
+  glowColor: glowColors.amber,
   showGrid: true,
   xray: false,
   sound: false,
@@ -22,8 +42,13 @@ export const defaultPreferences = Object.freeze({
 function normalize(input) {
   const requestedPalette = input.palette ?? { blue: 'coast', teal: 'fern' }[input.accent];
   return Object.freeze({
-    theme: themes.includes(input.theme) ? input.theme : defaultPreferences.theme,
     palette: Object.hasOwn(palettes, requestedPalette) ? requestedPalette : defaultPalette,
+    boardBackground: Object.hasOwn(boardBackgrounds, input.boardBackground)
+      ? input.boardBackground : defaultPreferences.boardBackground,
+    boardPattern: Object.hasOwn(boardPatterns, input.boardPattern) ? input.boardPattern : defaultPreferences.boardPattern,
+    exitGlow: Object.hasOwn(exitGlows, input.exitGlow) ? input.exitGlow : defaultPreferences.exitGlow,
+    glowColor: typeof input.glowColor === 'string' && /^#[0-9a-f]{6}$/i.test(input.glowColor)
+      ? input.glowColor : defaultPreferences.glowColor,
     showGrid: typeof input.showGrid === 'boolean' ? input.showGrid : defaultPreferences.showGrid,
     xray: input.xray === true,
     sound: input.sound === true,
@@ -47,6 +72,20 @@ function readPreferences() {
 
 let preferences = readPreferences();
 
+function resolveGlow({ exitGlow, glowColor }) {
+  if (exitGlow === 'off') return null;
+  return exitGlow === 'custom' ? glowColor : glowColors[exitGlow];
+}
+
+export function boardAppearance(preferences, palette) {
+  const root = document.documentElement;
+  return {
+    palette, showGrid: preferences.showGrid, xray: preferences.xray,
+    dark: preferences.boardBackground !== 'paper', reducedMotion: root.hasAttribute('data-reduced-motion'),
+    exitGlow: resolveGlow(preferences),
+  };
+}
+
 export function subscribePreferences(listener) {
   listeners.add(listener);
   listener(preferences, palettes[preferences.palette]);
@@ -67,22 +106,14 @@ export function savePreferences(patch) {
 
 function applyPreferences() {
   const root = document.documentElement;
-  const dark = preferences.theme === 'dark' || (preferences.theme === 'system' && darkMode.matches);
-  root.dataset.theme = dark ? 'dark' : 'light';
   const palette = palettes[preferences.palette];
-  root.dataset.palette = preferences.palette;
-  const colors = dark ? palette.dark : palette.light;
-  for (const [role, color] of Object.entries(colors)) root.style.setProperty(`--${role}`, color);
-  root.style.setProperty('--palette-detail', palette.swatches[1]);
-  root.style.setProperty('--palette-grid', palette.grid);
-  root.style.setProperty('--exit-color', palette.exit[0]);
-  root.style.setProperty('--exit-glow', palette.exit[1]);
+  root.dataset.boardBackground = preferences.boardBackground;
+  root.dataset.boardPattern = preferences.boardPattern;
+  root.style.setProperty('--exit-glow', resolveGlow(preferences) ?? '#c6c6c6');
   root.toggleAttribute('data-reduced-motion', reducedMotion.matches || preferences.reduceMotion);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors.page);
   for (const listener of listeners) listener(preferences, palette);
 }
 
-darkMode.addEventListener('change', applyPreferences);
 reducedMotion.addEventListener('change', applyPreferences);
 window.addEventListener('storage', ({ key }) => {
   if (key === storageKey || key === legacyDownloadKey || key === null) {

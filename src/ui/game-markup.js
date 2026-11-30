@@ -3,16 +3,12 @@ import { icon } from './icons.js';
 import { header } from './shared.js';
 
 export const gameMarkup = `
-  ${header('3D sliding puzzle', `
-    <a class="button levels-link" href="/levels/">Levels</a>
-    <a class="button lab-link" id="lab-link" href="/lab/">${icon('lab')} Generator lab</a>
-    <button class="button help-button" id="help-open">${icon('help')} How to play</button>
-  `)}
+  ${header('game', '<button class="help-button" id="help-open" aria-label="How to play">Help</button>')}
   <main class="workspace">
     <aside class="sidebar" aria-label="Puzzle controls">
       <div class="intro">
-        <h1>Escape<br class="desktop-break"> the cube<span>.</span></h1>
-        <p>Make room for the target cube.<br class="desktop-break"> Slide it through the marked exit.</p>
+        <h1>Escape the cube</h1>
+        <p>Slide the target cube through the marked exit.</p>
       </div>
 
       <form class="seed-form" id="seed-form">
@@ -28,7 +24,6 @@ export const gameMarkup = `
       <div class="stats" aria-label="Puzzle stats">
         <div><span class="field-label">Moves</span><strong class="move-count" id="moves">00</strong></div>
         <div><span class="field-label">Par</span><strong class="move-count" id="move-target" aria-live="polite">—</strong></div>
-        <div><span class="field-label">Exit face</span><strong class="exit-face"><span class="exit-square"></span><span id="face"></span></strong></div>
       </div>
 
       <p class="game-record" id="best-score" hidden></p>
@@ -43,15 +38,14 @@ export const gameMarkup = `
           <label for="move-timeline">Move history</label><span id="timeline-count"></span>
           <input id="move-timeline" type="range" min="0" max="0" value="0">
         </div>
-        <div class="hint-row">
-          <button class="button" id="ask-hint" aria-describedby="hint-status" type="button">Hint</button>
-          <p id="hint-status" role="status"></p>
+        <div class="assist-row">
+          <button class="button" id="locate-red" type="button">Locate target</button>
         </div>
       </div>
 
-      <div class="selection">
-        <div class="selection-heading"><label for="piece">Selected block</label>
-          <button class="text-button" id="locate-red" type="button">Locate target</button></div>
+      <details class="selection">
+        <summary>Keyboard controls</summary>
+        <label for="piece">Block</label>
         <div class="piece-select">
           <span id="piece-swatch" class="piece-swatch"></span>
           <select id="piece" aria-label="Selected block"></select>
@@ -64,7 +58,7 @@ export const gameMarkup = `
           </div>`).join('')}
         </div>
         <p class="move-help" id="move-help" role="status"></p>
-      </div>
+      </details>
     </aside>
 
     <div id="board" class="board-slot"></div>

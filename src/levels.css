@@ -11,10 +11,8 @@
 }
 .levels-hero .intro p { max-width: 360px; }
 .batch-card {
-  padding: 17px 20px 13px;
-  border: 1px solid var(--accent-line);
-  border-radius: 15px;
-  background: var(--accent-soft);
+  padding: 15px 0 13px;
+  border-block: 1px solid var(--line);
 }
 .batch-heading, .level-preview-heading {
   display: flex;
@@ -71,7 +69,7 @@
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
 }
 .rank-card[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); }
 .rank-card:hover { border-color: var(--accent-border); }
@@ -80,9 +78,8 @@
   height: 34px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--brand);
+  border-right: 1px solid var(--line);
+  color: var(--muted);
   font: 700 18px var(--display);
 }
 .rank-info { display: grid; min-width: 0; gap: 4px; }

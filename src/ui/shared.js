@@ -1,17 +1,26 @@
 import { icon } from './icons.js';
 import '../preferences.js';
 
-export function header(description, actions, { settings = false } = {}) {
+const navigation = [
+  ['game', '/', 'Play'],
+  ['levels', '/levels/', 'Levels'],
+  ['lab', '/lab/', 'Lab'],
+  ['settings', '/settings/', 'Settings'],
+];
+
+export function header(current, actions = '') {
+  const links = navigation.map(([page, href, label]) => {
+    const id = current === 'game' && page === 'lab' ? 'lab-link'
+      : current === 'lab' && page === 'levels' ? 'lab-levels-link' : '';
+    return `<a href="${href}"${id ? ` id="${id}"` : ''}${page === current ? ' aria-current="page"' : ''}>${label}</a>`;
+  }).join('');
   return `
     <header class="header">
-      <div class="brand">
-        <span class="brand-icon">${icon('cube')}</span>
-        <div><strong>BLOX</strong><span>${description}</span></div>
-      </div>
-      <nav class="header-actions" aria-label="Game navigation">
+      <a class="brand" href="/" aria-label="Hyperslide3D home">${icon('cube')} <strong>Hyperslide3D</strong></a>
+      <div class="header-actions">
+        <nav class="header-nav" aria-label="Game navigation">${links}</nav>
         ${actions}
-        <a class="button settings-link" href="/settings/"${settings ? ' aria-current="page"' : ''}>Settings</a>
-      </nav>
+      </div>
     </header>
   `;
 }

@@ -38,7 +38,7 @@ export function decodeArchive(text) {
   const archive = JSON.parse(text);
   if (archive?.format !== FORMAT || archive.schemaVersion !== SCHEMA_VERSION || !Array.isArray(archive.runs)
     || !archive.runs.length || !archive.runs.every(isSavedRun)) {
-    throw new Error('Choose a compatible BLOX level archive.');
+    throw new Error('Choose a compatible Hyperslide3D level archive.');
   }
   return archive.runs;
 }

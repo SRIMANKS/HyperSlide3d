@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { defaultPalette, palettes } from './palettes.js';
+import { assignPieceColors, defaultPalette, palettes } from './palettes.js';
+import { shuffled } from './puzzle/generation-tools.js';
 import { cellIndex, exitPosition, fixedCells, positionInBounds } from './puzzle/grid.js';
 import { coversCell, hasEscaped, shift, SIZE, TARGET_ID } from './puzzle/rules.js';
 
@@ -13,6 +14,8 @@ const VECTORS = [
 
 const viewPositions = [[6.5, 5.35, 8.7], [3.1, 10.7, 4.8], [-6.5, 5.35, -8.7]];
 const slideMs = 125;
+const popMs = 175;
+const exitTrim = '#818181';
 
 function worldCenter(position, size) {
   return new THREE.Vector3(...position.map((value, axis) => value + size[axis] / 2 - HALF));
@@ -30,7 +33,7 @@ function makeCage(scene) {
   const geometry = new THREE.BoxGeometry(SIZE, SIZE, SIZE);
   const outline = new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry),
-    new THREE.LineBasicMaterial({ color: 0x777dc4, transparent: true, opacity: 0.43 }),
+    new THREE.LineBasicMaterial({ color: 0xa0a0a0, transparent: true, opacity: 0.43 }),
   );
   geometry.dispose();
   scene.add(outline);
@@ -50,7 +53,7 @@ function makeCage(scene) {
           }
         }
       }
-      const grid = lines(points, 0x8984cc, 0.34);
+      const grid = lines(points, 0xa0a0a0, 0.34);
       scene.add(grid);
       grids.push({ grid, axis, sign });
     }
@@ -58,54 +61,7 @@ function makeCage(scene) {
   return { outline, grids };
 }
 
-function makeShadow() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const context = canvas.getContext('2d');
-  const gradient = context.createRadialGradient(64, 64, 8, 64, 64, 64);
-  gradient.addColorStop(0, 'rgba(61,47,128,.32)');
-  gradient.addColorStop(0.48, 'rgba(61,47,128,.16)');
-  gradient.addColorStop(1, 'rgba(61,47,128,0)');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-  const material = new THREE.MeshBasicMaterial({
-    map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, opacity: 0.65,
-  });
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(8.3, 8.3), material);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -2.32;
-  return shadow;
-}
-
-function makeTargetMarker() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const context = canvas.getContext('2d');
-  context.beginPath();
-  context.arc(32, 32, 22, 0, Math.PI * 2);
-  context.fillStyle = '#ffffff';
-  context.fill();
-  context.lineWidth = 7;
-  context.strokeStyle = '#ffffff';
-  context.stroke();
-
-  const marker = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(canvas), depthTest: false, depthWrite: false,
-  }));
-  marker.visible = false;
-  marker.scale.set(0.27, 0.27, 1);
-  marker.renderOrder = 2;
-  return marker;
-}
-
-function makePortal(exit, palette, dark) {
-  const portal = new THREE.Group();
-  const normal = VECTORS[exit.axis].clone().multiplyScalar(exit.direction);
-  portal.position.copy(worldCenter(exitPosition(exit), [1, 1, 1])).addScaledVector(normal, 0.51);
-  portal.quaternion.setFromUnitVectors(VECTORS[2], normal);
-
-  const edgeMaterial = new THREE.MeshBasicMaterial({ color: palette.exit[0] });
-  const capMaterial = new THREE.MeshBasicMaterial({ color: palette.exit[1] });
+function makeExitGlow(color, dark) {
   const glowGeometry = new THREE.BufferGeometry();
   glowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
     -0.49, 0.48, 0.01, 0.49, 0.48, 0.01,
@@ -115,8 +71,8 @@ function makePortal(exit, palette, dark) {
   glowGeometry.setIndex([0, 1, 2, 2, 1, 3]);
   const glowMaterial = new THREE.ShaderMaterial({
     uniforms: {
-      glow: { value: new THREE.Color(palette.exit[0]).lerp(new THREE.Color(palette.exit[1]), dark ? 0.84 : 0.6) },
-      opacity: { value: dark ? 0.62 : 0.43 },
+      glow: { value: new THREE.Color(color) },
+      opacity: { value: dark ? 0.72 : 0.54 },
     },
     vertexShader: `
       varying vec2 glowUV;
@@ -138,23 +94,34 @@ function makePortal(exit, palette, dark) {
     `,
     side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
   });
+  const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+  glow.name = 'exit-glow';
+  return glow;
+}
+
+function makePortal(exit, dark, color) {
+  const portal = new THREE.Group();
+  const normal = VECTORS[exit.axis].clone().multiplyScalar(exit.direction);
+  portal.position.copy(worldCenter(exitPosition(exit), [1, 1, 1])).addScaledVector(normal, 0.51);
+  portal.quaternion.setFromUnitVectors(VECTORS[2], normal);
+
+  const edgeMaterial = new THREE.MeshBasicMaterial({ color: exitTrim });
+  const capColor = color ?? (dark ? '#c6c6c6' : '#555555');
+  const capMaterial = new THREE.MeshBasicMaterial({ color: capColor });
+  const glow = color && makeExitGlow(color, dark);
+  const edgeGeometry = new THREE.BoxGeometry(1.02, 0.055, 0.035);
+  const capGeometry = new THREE.BoxGeometry(0.85, 0.022, 0.015);
   for (let side = 0; side < 4; side += 1) {
     const rim = new THREE.Group();
     rim.rotation.z = side * Math.PI / 2;
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.055, 0.035), edgeMaterial);
+    const edge = new THREE.Mesh(edgeGeometry, edgeMaterial);
     edge.position.y = 0.483;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.018, 0.015), capMaterial);
+    const cap = new THREE.Mesh(capGeometry, capMaterial);
     cap.position.set(0, 0.49, 0.02);
-    rim.add(new THREE.Mesh(glowGeometry, glowMaterial), edge, cap);
+    if (glow) rim.add(glow.clone());
+    rim.add(edge, cap);
     portal.add(rim);
   }
-  const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.93, 0.93),
-    new THREE.MeshBasicMaterial({
-      color: palette.exit[1], transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false,
-    }),
-  );
-  portal.add(glass);
   return portal;
 }
 
@@ -195,28 +162,43 @@ export class PuzzleScene {
     this.renderer.setClearColor(0xffffff, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = this.renderer.domElement;
     this.canvas.setAttribute('aria-label', 'Interactive 3D puzzle board');
     this.canvas.tabIndex = 0;
     container.append(this.canvas);
 
-    this.ambient = new THREE.HemisphereLight(0xfff9ff, 0xa4a1e3, 1.85);
-    this.scene.add(this.ambient);
-    const key = new THREE.DirectionalLight(0xfff6fd, 2.35);
-    key.position.set(-4, 8, 6);
-    const fill = new THREE.DirectionalLight(0xb5c4ff, 0.9);
-    fill.position.set(6, 3, -5);
-    this.scene.add(key, fill, makeShadow());
+    this.scene.add(new THREE.HemisphereLight(0xf8f9ff, 0x777777, 1.22));
+    const key = new THREE.DirectionalLight(0xfff6e8, 2.65);
+    key.position.set(-3.1, 11.4, 4.2);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -5.2, right: 5.2, bottom: -5.2, top: 5.2, near: 0.5, far: 23 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.normalBias = 0.023;
+    key.shadow.bias = -0.00015;
+    key.shadow.radius = 5.5;
+    const fill = new THREE.DirectionalLight(0xeaf1ff, 0.62);
+    fill.position.set(6, 4, -3);
+    this.viewFill = new THREE.DirectionalLight(0xffffff, 0);
+    this.floorShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 12),
+      new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.29, depthWrite: false }),
+    );
+    this.floorShadow.rotation.x = -Math.PI / 2;
+    this.floorShadow.position.y = -HALF - 0.035;
+    this.floorShadow.receiveShadow = true;
+    this.scene.add(key, fill, this.viewFill, this.floorShadow);
     const { outline, grids } = makeCage(this.scene);
     this.cageOutline = outline;
     this.grids = grids;
     this.palette = palettes[defaultPalette];
-    this.guideColor = this.palette.dark['accent-bright'];
+    this.pieceColors = new Map();
+    this.guideColor = '#dedede';
     this.viewIndex = 0;
     this.occlusionRay = new THREE.Ray();
     this.bounds = new THREE.Box3();
-    this.targetMarker = makeTargetMarker();
-    this.scene.add(this.targetMarker);
     this.meshes = new Map();
     this.pointer = new THREE.Vector2();
     this.raycaster = new THREE.Raycaster();
@@ -243,74 +225,96 @@ export class PuzzleScene {
     this.invalidate();
   }
 
-  setBoard(board) {
+  setBoard(board, { animateEntrance = false } = {}) {
     if (this.blockGroup) disposeGroup(this.blockGroup);
     if (this.portal) disposeGroup(this.portal);
     this.blockGroup = new THREE.Group();
     this.meshes.clear();
+    this.opening = null;
     this.preview = null;
     this.peek = false;
     this.clearBurst();
     this.impactAnimation?.cancel();
-    this.targetMarker.visible = false;
+    this.revealSelection = false;
     this.selected = null;
     this.hovered = null;
     this.board = board;
+    this.pieceColors = assignPieceColors(board.pieces, this.palette);
     this.basis = board.basis;
-    this.portal = makePortal(board.exit, this.palette, this.dark);
+    this.portal = makePortal(board.exit, this.dark, this.exitGlow);
     this.scene.add(this.blockGroup, this.portal);
     for (const piece of board.pieces) {
       const dims = piece.size.map(value => value - 0.064);
-      const color = this.palette.pieces[piece.color];
+      const color = this.pieceColors.get(piece.id);
       const material = new THREE.MeshStandardMaterial({
-        color, roughness: 0.56, metalness: 0.02, emissive: color,
-        emissiveIntensity: piece.id === TARGET_ID ? 0.13 : 0,
+        color, roughness: 0.62, metalness: 0.02, emissive: color,
       });
       const box = new THREE.Mesh(new RoundedBoxGeometry(...dims, 3, 0.07), material);
-      const borderBox = new THREE.BoxGeometry(...dims.map(value => value + 0.034));
-      const outline = new THREE.LineSegments(
-        new THREE.EdgesGeometry(borderBox),
-        new THREE.LineBasicMaterial({ color: piece.id === TARGET_ID ? color : this.guideColor }),
-      );
-      borderBox.dispose();
-      outline.visible = false;
-      box.add(outline);
-      let occludedOutline;
-      if (piece.id === TARGET_ID) {
-        box.visible = !hasEscaped(board);
-        occludedOutline = new THREE.LineSegments(
-          outline.geometry.clone(),
-          new THREE.LineDashedMaterial({
-            color, dashSize: 0.08, gapSize: 0.045, opacity: 0.91,
-            transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
-          }),
-        );
-        occludedOutline.computeLineDistances();
-        occludedOutline.visible = false;
-        occludedOutline.renderOrder = 1;
-        box.add(occludedOutline);
-      }
+      box.castShadow = true;
+      box.receiveShadow = true;
+      if (piece.id === TARGET_ID) box.visible = !hasEscaped(board);
       box.userData.pieceId = piece.id;
       box.position.copy(worldCenter(piece.position, piece.size));
       this.blockGroup.add(box);
       this.meshes.set(piece.id, {
-        box, outline, occludedOutline, target: box.position.clone(),
-        halfSize: new THREE.Vector3(...dims).multiplyScalar(0.5), isTarget: piece.id === TARGET_ID,
+        box, target: box.position.clone(),
+        halfSize: new THREE.Vector3(...dims).multiplyScalar(0.5),
       });
     }
     this.clearSnap();
-    this.clearHint();
     this.updateSightline();
+    if (animateEntrance && !this.reducedMotion && !hasEscaped(board)) {
+      const pieces = shuffled([...this.meshes.values()], Math.random);
+      const stagger = Math.min(30, 300 / Math.max(1, pieces.length - 1));
+      this.opening = { pieces, stagger, started: null };
+      for (const { box } of pieces) box.visible = false;
+    }
     this.center();
   }
 
+  finishOpening() {
+    if (!this.opening) return;
+    for (const { box, target } of this.opening.pieces) {
+      box.position.copy(target);
+      box.scale.setScalar(1);
+      box.visible = true;
+    }
+    this.opening = null;
+    this.blockGroup.updateMatrixWorld(true);
+    this.invalidate();
+  }
+
+  renderOpening(time) {
+    if (!this.opening) return false;
+    this.opening.started ??= time;
+    const { pieces, stagger, started } = this.opening;
+    const elapsed = time - started;
+    if (elapsed >= popMs + stagger * (pieces.length - 1)) {
+      this.opening = null;
+      for (const { box } of pieces) box.visible = true;
+      return false;
+    }
+    for (const [index, { box, target }] of pieces.entries()) {
+      const progress = THREE.MathUtils.clamp((elapsed - index * stagger) / popMs, 0, 1);
+      box.visible = progress > 0;
+      if (!box.visible) continue;
+      const remaining = 1 - progress;
+      box.position.y = target.y + 0.22 * remaining ** 3;
+      box.scale.setScalar(1 + remaining ** 2 * (0.9 - 1.9 * remaining));
+    }
+    return true;
+  }
+
   updateBoard(board, impact = null) {
+    this.finishOpening();
     const escaped = hasEscaped(board);
     const justEscaped = escaped && this.board !== board && !hasEscaped(this.board);
     if (!escaped) this.clearBurst();
     this.preview = null;
     this.clearSnap();
-    if (this.board !== board) this.clearHint();
+    if (this.board !== board) {
+      this.revealSelection = false;
+    }
     this.board = board;
     for (const piece of board.pieces) {
       const mesh = this.meshes.get(piece.id);
@@ -336,7 +340,7 @@ export class PuzzleScene {
         { transform: 'translate(0, 0)' },
       ], { duration: 80, delay: slideMs });
     }
-    if (justEscaped && !this.reducedMotion) this.startBurst(board);
+    if (justEscaped && !this.reducedMotion && this.exitGlow) this.startBurst(board);
     this.updateSightline();
     this.invalidate();
   }
@@ -368,38 +372,43 @@ export class PuzzleScene {
     this.updateView();
   }
 
-  setDisplay({ showGrid, reducedMotion, xray, palette, dark }) {
+  setDisplay({ showGrid, reducedMotion, xray, palette, dark, exitGlow }) {
     this.showGrid = showGrid;
     this.reducedMotion = reducedMotion;
     if (reducedMotion) {
+      this.finishOpening();
       this.impactAnimation?.cancel();
       this.clearBurst();
     }
     this.xray = xray;
-    const recolor = palette !== this.palette || dark !== this.dark;
+    const recolor = palette !== this.palette;
+    const backdropChanged = dark !== this.dark;
+    const replacePortal = backdropChanged || exitGlow !== this.exitGlow;
     this.palette = palette;
     this.dark = dark;
-    this.guideColor = dark ? palette.dark['accent-bright'] : palette.light['accent-strong'];
-    if (recolor) {
-      this.cageOutline.material.color.set(palette.grid);
-      for (const { grid } of this.grids) grid.material.color.set(palette.grid);
-      this.ambient.groundColor.set(palette.grid);
-      this.targetMarker.material.color.set(palette.pieces.red);
-      for (const piece of this.board?.pieces ?? []) {
-        const { box, outline, occludedOutline } = this.meshes.get(piece.id);
-        const color = palette.pieces[piece.color];
+    this.exitGlow = exitGlow;
+    if (!exitGlow) this.clearBurst();
+    if (backdropChanged) {
+      this.viewFill.intensity = dark ? 0.85 : 0.10;
+      this.guideColor = dark ? '#dedede' : '#454545';
+      const gridColor = dark ? '#a0a0a0' : '#575757';
+      this.cageOutline.material.color.set(gridColor);
+      for (const { grid } of this.grids) grid.material.color.set(gridColor);
+      this.floorShadow.material.opacity = dark ? 0.34 : 0.29;
+      this.snap?.traverse(object => object.material?.color.set(this.guideColor));
+    }
+    if (recolor && this.board) {
+      this.pieceColors = assignPieceColors(this.board.pieces, palette);
+      for (const [id, { box }] of this.meshes) {
+        const color = this.pieceColors.get(id);
         box.material.color.set(color);
         box.material.emissive.set(color);
-        outline.material.color.set(piece.id === TARGET_ID ? color : this.guideColor);
-        occludedOutline?.material.color.set(color);
       }
-      if (this.portal) {
-        disposeGroup(this.portal);
-        this.portal = makePortal(this.board.exit, palette, dark);
-        this.scene.add(this.portal);
-      }
-      this.snap?.traverse(object => object.material?.color.set(this.guideColor));
-      if (this.hintMove) this.showHint(this.hintMove);
+    }
+    if (this.portal && replacePortal) {
+      disposeGroup(this.portal);
+      this.portal = makePortal(this.board.exit, dark, exitGlow);
+      this.scene.add(this.portal);
     }
     this.updateSightline();
     this.updateView();
@@ -407,6 +416,9 @@ export class PuzzleScene {
 
   updateView() {
     this.camera.position.setFromSpherical(this.orbit);
+    // Fill the visible sides without adding a second shadow or flattening the top lighting.
+    this.viewFill.position.copy(this.camera.position);
+    this.viewFill.position.y *= 0.35;
     this.camera.lookAt(0, 0, 0);
     this.camera.updateMatrixWorld();
     for (const { grid, axis, sign } of this.grids) {
@@ -419,6 +431,7 @@ export class PuzzleScene {
   }
 
   pick(clientX, clientY) {
+    if (this.opening) return null;
     const bounds = this.canvas.getBoundingClientRect();
     this.pointer.set(
       ((clientX - bounds.left) / bounds.width) * 2 - 1,
@@ -440,16 +453,11 @@ export class PuzzleScene {
     });
   }
 
-  highlight(selected, hovered) {
-    if (this.selected === selected && this.hovered === hovered) return;
+  highlight(selected, hovered, reveal = this.revealSelection && selected === this.selected) {
+    if (this.selected === selected && this.hovered === hovered && this.revealSelection === reveal) return;
     this.selected = selected;
     this.hovered = hovered;
-    for (const [id, { box, outline, occludedOutline, isTarget }] of this.meshes) {
-      outline.visible = id === selected;
-      if (occludedOutline) occludedOutline.visible = id === selected;
-      box.material.emissiveIntensity = (isTarget ? 0.13 : 0)
-        + (id === selected ? 0.23 : id === hovered ? 0.12 : 0);
-    }
+    this.revealSelection = reveal;
     this.invalidate();
   }
 
@@ -482,49 +490,13 @@ export class PuzzleScene {
     this.snap = null;
   }
 
-  showHint(move) {
-    this.clearHint();
-    const piece = this.board.pieces.find(item => item.id === move.id);
-    const start = worldCenter(piece.position, piece.size);
-    const direction = VECTORS[move.axis].clone().multiplyScalar(Math.sign(move.distance));
-    const length = Math.abs(move.distance);
-    const arrow = new THREE.ArrowHelper(direction, start, length, this.guideColor, 0.26, 0.22);
-    for (const object of [arrow.line, arrow.cone]) {
-      // ArrowHelper shares its geometry between instances.
-      object.geometry = object.geometry.clone();
-      object.material.depthTest = false;
-      object.renderOrder = 5;
-    }
-    const ghost = makeGhost(piece.size, this.guideColor);
-    ghost.position.copy(start).addScaledVector(direction, length);
-    this.hint = new THREE.Group();
-    this.hint.add(arrow, ghost);
-    this.hintMove = move;
-    this.scene.add(this.hint);
-    this.invalidate();
-  }
-
-  clearHint() {
-    if (this.hint) disposeGroup(this.hint);
-    this.hint = null;
-    this.hintMove = null;
-    this.hintPulse = null;
-    this.invalidate();
-  }
-
-  pulseHint(id) {
-    if (this.reducedMotion) return;
-    this.hintPulse = { id, start: performance.now() };
-    this.invalidate();
-  }
-
   startBurst({ exit }) {
     this.clearBurst();
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(14 * 3);
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const material = new THREE.PointsMaterial({
-      color: this.palette.exit[1], size: 0.065, transparent: true, depthWrite: false, depthTest: false,
+      color: this.exitGlow, size: 0.065, transparent: true, depthWrite: false, depthTest: false,
     });
     const points = new THREE.Points(geometry, material);
     const center = worldCenter(exitPosition(exit), [1, 1, 1]).addScaledVector(VECTORS[exit.axis], 0.52 * exit.direction);
@@ -584,7 +556,7 @@ export class PuzzleScene {
     const end = start.clone().addScaledVector(VECTORS[axis], -direction * (depth + 0.12));
     const geometry = new THREE.BufferGeometry().setFromPoints([start, end]);
     const material = new THREE.LineDashedMaterial({
-      color: this.palette.exit[1], dashSize: 0.11, gapSize: 0.07, transparent: true,
+      color: this.exitGlow ?? this.guideColor, dashSize: 0.11, gapSize: 0.07, transparent: true,
       opacity: 0.72, depthTest: false, depthWrite: false,
     });
     this.sightline = new THREE.Line(geometry, material);
@@ -594,31 +566,26 @@ export class PuzzleScene {
   }
 
   renderOcclusion() {
-    const showTarget = this.selected === TARGET_ID && this.board && !hasEscaped(this.board);
-    const canSeeThrough = !this.peek && this.xray && this.board && !hasEscaped(this.board);
-    const focus = canSeeThrough ? this.selected ?? TARGET_ID : showTarget ? TARGET_ID : null;
-    let targetOccluded = false;
+    const canSeeThrough = !this.peek && (this.xray || this.revealSelection) && this.board && !hasEscaped(this.board);
+    const focus = canSeeThrough ? this.selected ?? TARGET_ID : null;
     if (focus) {
       this.occlusionRay.origin.copy(this.meshes.get(focus).box.position);
       this.camera.getWorldDirection(this.occlusionRay.direction).negate();
     }
-    for (const [id, { box, halfSize, outline }] of this.meshes) {
+    for (const [id, { box, halfSize }] of this.meshes) {
       this.bounds.min.copy(box.position).sub(halfSize);
       this.bounds.max.copy(box.position).add(halfSize);
-      const occludesFocus = Boolean(focus && id !== focus && this.occlusionRay.intersectsBox(this.bounds));
-      const faded = canSeeThrough && occludesFocus;
-      targetOccluded ||= showTarget && occludesFocus;
+      const faded = Boolean(focus && box.visible && id !== focus && this.occlusionRay.intersectsBox(this.bounds));
       if (box.material.transparent !== faded) {
         box.material.transparent = faded;
         box.material.depthWrite = !faded;
         box.material.needsUpdate = true;
       }
       box.material.opacity = faded ? 0.23 : 1;
-      outline.visible = faded || id === this.selected;
-      outline.material.transparent = true;
-      outline.material.opacity = faded ? 0.4 : 1;
+      box.castShadow = !faded;
+      box.material.emissiveIntensity = (id === TARGET_ID ? 0.085 : 0)
+        + (id === this.selected ? 0.13 : id === this.hovered ? 0.08 : 0);
     }
-    this.targetMarker.visible = Boolean(targetOccluded && !canSeeThrough && !this.peek);
   }
 
   invalidate() {
@@ -651,16 +618,8 @@ export class PuzzleScene {
         mesh.motion = null;
       }
     }
+    const opening = this.renderOpening(time);
     this.renderOcclusion();
-    if (this.hintPulse) {
-      const { id, start } = this.hintPulse;
-      const phase = (time - start) / 900;
-      if (phase < 1 && !this.reducedMotion) {
-        const { outline } = this.meshes.get(id);
-        outline.material.opacity = 0.52 + 0.48 * Math.sin(Math.PI * 2 * phase) ** 2;
-        moving = true;
-      } else this.hintPulse = null;
-    }
     const bursting = this.renderBurst(time);
     if (this.peek) {
       for (const mesh of this.meshes.values()) {
@@ -668,10 +627,8 @@ export class PuzzleScene {
         mesh.box.position.y += mesh.peekOffset;
       }
     }
-    if (this.targetMarker.visible && !hasEscaped(this.board)) this.targetMarker.position.copy(this.meshes.get(TARGET_ID).box.position);
-    else this.targetMarker.visible = false;
     this.renderer.render(this.scene, this.camera);
     if (this.peek) for (const mesh of this.meshes.values()) mesh.box.position.y -= mesh.peekOffset;
-    if (moving || bursting) this.invalidate();
+    if (moving || opening || bursting) this.invalidate();
   }
 }

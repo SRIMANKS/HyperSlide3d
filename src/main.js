@@ -7,7 +7,6 @@ import { loadGameSave, restoreMoves, saveGame, scoreRun } from './levels/run-sco
 import { buildPuzzle, previewPuzzle } from './puzzle/index.js';
 import { findOpeningMove } from './puzzle/opening.js';
 import { availableSlides, hasEscaped, moveBlock, slideLimit, TARGET_ID } from './puzzle/rules.js';
-import { SLICE_SOLVE_BUDGET } from './puzzle/slices/policy.js';
 import { SLICE_VERSION, newSeed, normalizeSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
 import { axes } from './ui/axes.js';
 import { BoardView } from './ui/board-view.js';
@@ -45,10 +44,6 @@ const openingButton = byId('board-opening');
 let hintBoard;
 let hintPiece;
 let opening;
-let hintWorker;
-let moveHint;
-const hintButton = byId('ask-hint');
-const hintStatus = byId('hint-status');
 const timeline = byId('move-timeline');
 const checkIcon = icon('check');
 const crownIcon = icon('crown');
@@ -64,12 +59,13 @@ function playSound(kind, piece) {
 
 function updateSwatch() {
   const piece = board?.pieces.find(item => item.id === selected);
-  byId('piece-swatch').style.setProperty('--piece-color', piece ? palette.pieces[piece.color] : 'transparent');
+  const color = piece && (view.scene?.pieceColors.get(piece.id) ?? palette.pieces[piece.color]);
+  byId('piece-swatch').style.setProperty('--piece-color', color ?? 'transparent');
 }
 
 function pieceName(piece) {
   if (piece.id === TARGET_ID) return 'Target cube';
-  return `${pieceLabel(piece.id)} · ${piece.size.join(' × ')}`;
+  return `${pieceLabel(piece.id)} (${piece.size.join(' × ')})`;
 }
 
 function updateBlockedPanel(piece, movable, won) {
@@ -118,7 +114,7 @@ function renderScore(won) {
   const bestScore = scoreRun(target, bestMoves);
   const best = byId('best-score');
   best.hidden = bestScore === null;
-  if (bestScore !== null) best.textContent = `Best ${bestScore}/100 · ${bestMoves} ${bestMoves === 1 ? 'move' : 'moves'}`;
+  if (bestScore !== null) best.textContent = `Best ${bestScore}/100 in ${bestMoves} ${bestMoves === 1 ? 'move' : 'moves'}`;
   if (!won) return;
   const score = scoreRun(target, moves.length);
   byId('win-score').hidden = score === null;
@@ -127,7 +123,7 @@ function renderScore(won) {
   byId('win-title').textContent = score === 100 ? 'Par crown' : 'Puzzle cleared';
   byId('win-icon').classList.toggle('is-crown', score === 100);
   byId('win-icon').innerHTML = score === 100 ? crownIcon : checkIcon;
-  const goal = target != null ? ` · Par ${target}` : targetWorker ? ' · Checking par…' : '';
+  const goal = target != null ? ` (par ${target})` : targetWorker ? ' (checking par…)' : '';
   byId('win-message').textContent = `${count} ${count === 1 ? 'move' : 'moves'}${goal}`;
 }
 
@@ -167,7 +163,6 @@ function verifyTarget() {
 function updateInterface() {
   const won = hasEscaped(board);
   byId('moves').textContent = String(history.length).padStart(2, '0');
-  byId('face').textContent = board.exit.face;
   byId('undo').disabled = history.length === 0;
   byId('reset').disabled = history.length === 0;
   byId('win-overlay').hidden = !won;
@@ -175,7 +170,6 @@ function updateInterface() {
   pieceSelect.value = selected ?? '';
   const piece = board.pieces.find(item => item.id === selected);
   updateSwatch();
-  hintButton.disabled = won || Boolean(hintWorker);
   const timelineEnd = moves.length + future.length;
   timeline.max = timelineEnd;
   timeline.value = moves.length;
@@ -186,7 +180,7 @@ function updateInterface() {
   const movable = new Set(availableSlides(board).map(move => move.id));
   for (const [index, item] of board.pieces.entries()) {
     const text = pieceName(item);
-    pieceSelect.options[index + 1].textContent = !won && !movable.has(item.id) ? `${text} · Blocked` : text;
+    pieceSelect.options[index + 1].textContent = !won && !movable.has(item.id) ? `${text}, blocked` : text;
   }
   for (const button of moveButtons) {
     button.disabled = !piece || !slideLimit(board, selected, Number(button.dataset.axis), Number(button.dataset.direction));
@@ -204,18 +198,16 @@ function updateInterface() {
   }
 }
 
-function selectPiece(id) {
-  if (moveHint && id !== moveHint.id) clearMoveHint();
+function selectPiece(id, options) {
   if (selected !== id) view.flash('');
   selected = id;
-  view.select(id);
+  view.select(id, options);
   updateInterface();
 }
 
 function loadPuzzle(nextSpec, preparedBoard) {
   const candidate = preparedBoard ?? buildPuzzle(nextSpec);
   view.cancelDrag();
-  clearMoveHint();
   targetWorker?.terminate();
   targetWorker = null;
   saveStatus.hidden = true;
@@ -231,7 +223,7 @@ function loadPuzzle(nextSpec, preparedBoard) {
   selected = null;
   seedInput.value = board.seed;
   pieceSelect.replaceChildren(new Option('Select a block', ''), ...board.pieces.map(piece => new Option(pieceName(piece), piece.id)));
-  view.setBoard(board);
+  view.setBoard(board, { animateEntrance: true });
   verifyTarget();
   updateInterface();
   const note = byId('seed-note');
@@ -273,7 +265,6 @@ function randomPuzzle() {
 
 function restart() {
   view.cancelDrag();
-  clearMoveHint();
   board = initial;
   history.length = 0;
   moves.length = 0;
@@ -287,7 +278,6 @@ function restart() {
 function rewind(count) {
   if (count === moves.length || count < 0 || count > moves.length + future.length) return;
   view.cancelDrag();
-  clearMoveHint();
   const sequence = [...moves, ...future];
   ({ board, history, moves } = restoreMoves(initial, sequence.slice(0, count)));
   future = sequence.slice(count);
@@ -295,60 +285,6 @@ function rewind(count) {
   view.updateBoard(board);
   updateInterface();
   view.flash('');
-}
-
-function clearMoveHint() {
-  hintWorker?.terminate();
-  hintWorker = null;
-  moveHint = null;
-  hintButton.textContent = 'Hint';
-  hintButton.dataset.revealed = 'false';
-  hintStatus.textContent = '';
-  view.scene?.clearHint();
-}
-
-function askHint() {
-  if (hasEscaped(board) || hintWorker) return;
-  if (moveHint) {
-    if (hintButton.dataset.revealed === 'true') {
-      clearMoveHint();
-      return;
-    }
-    view.scene?.showHint(moveHint);
-    hintStatus.textContent = `Slide ${pieceLabel(moveHint.id)} ${formatDirection(moveHint)}.`;
-    hintButton.textContent = 'Hide hint';
-    hintButton.dataset.revealed = 'true';
-    return;
-  }
-  try {
-    hintWorker = new Worker(new URL('./puzzle/solver/solver.worker.js', import.meta.url), { type: 'module' });
-  } catch {
-    hintStatus.textContent = 'The hint solver could not start.';
-    return;
-  }
-  const worker = hintWorker;
-  hintButton.disabled = true;
-  hintStatus.textContent = 'Looking for a move…';
-  const finish = result => {
-    if (hintWorker !== worker) return;
-    worker.terminate();
-    hintWorker = null;
-    hintButton.disabled = false;
-    moveHint = result?.path?.[0] ?? null;
-    if (!moveHint) {
-      hintStatus.textContent = result?.status === 'unsolvable'
-        ? 'No route from here. Try undoing a move.'
-        : 'No hint found in the search budget.';
-      return;
-    }
-    selectPiece(moveHint.id);
-    view.scene?.pulseHint(moveHint.id);
-    hintStatus.textContent = `Try moving ${pieceLabel(moveHint.id)}.`;
-    hintButton.textContent = 'Show direction';
-  };
-  worker.addEventListener('message', ({ data }) => finish(data.result), { once: true });
-  worker.addEventListener('error', () => finish(null), { once: true });
-  worker.postMessage({ board, budget: { ...SLICE_SOLVE_BUDGET, balanceFrontiers: true } });
 }
 
 function slide(id, axis, distance) {
@@ -360,7 +296,6 @@ function slide(id, axis, distance) {
     view.flash('That way is blocked');
     return;
   }
-  clearMoveHint();
   future = [];
   const escaped = hasEscaped(moved);
   const impact = !escaped && Math.abs(distance) === slideLimit(board, id, axis, Math.sign(distance))
@@ -389,7 +324,7 @@ pieceSelect.addEventListener('change', () => {
 });
 byId('locate-red').addEventListener('click', () => {
   view.cancelDrag();
-  selectPiece(TARGET_ID);
+  selectPiece(TARGET_ID, { reveal: true });
 });
 for (const button of moveButtons) {
   button.addEventListener('click', () => {
@@ -401,7 +336,6 @@ for (const id of ['shuffle', 'win-next']) byId(id).addEventListener('click', ran
 for (const id of ['reset', 'win-replay']) byId(id).addEventListener('click', restart);
 byId('undo').addEventListener('click', () => rewind(moves.length - 1));
 timeline.addEventListener('input', () => rewind(timeline.valueAsNumber));
-hintButton.addEventListener('click', askHint);
 byId('help-open').addEventListener('click', () => byId('help').showModal());
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') view.cancelDrag();

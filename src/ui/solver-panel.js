@@ -46,7 +46,7 @@ export const solverPlayerMarkup = `
 function moveLabel(move) {
   const name = pieceLabel(move.id);
   const direction = move.distance > 0 ? '+' : '−';
-  return `${name} · ${direction}${axes[move.axis]} ${Math.abs(move.distance)}${move.to === CELL_COUNT ? ' · Exit' : ''}`;
+  return `${name} ${direction}${axes[move.axis]} ${Math.abs(move.distance)}${move.to === CELL_COUNT ? ' (exit)' : ''}`;
 }
 
 export class SolverPanel {
@@ -177,7 +177,7 @@ export class SolverPanel {
 
   showResult() {
     const { status, moveCount, elapsedMs, nodesExpanded, budgetReason } = this.result;
-    const metrics = `${nodesExpanded.toLocaleString()} ${nodesExpanded === 1 ? 'state' : 'states'} expanded · ${elapsedMs.toFixed(1)} ms`;
+    const metrics = `${nodesExpanded.toLocaleString()} ${nodesExpanded === 1 ? 'state' : 'states'} expanded in ${elapsedMs.toFixed(1)} ms`;
     let message;
     if (status === 'solved') {
       const minimum = this.form.elements.minimum.valueAsNumber;
@@ -224,7 +224,7 @@ export class SolverPanel {
     this.view.cancelDrag();
     this.view.updateBoard(this.frames[step]);
     this.view.select(move?.id ?? null);
-    this.stepLabel.textContent = move ? `Move ${step} of ${path.length} · ${moveLabel(move)}` : `Start · ${path.length} moves`;
+    this.stepLabel.textContent = move ? `Move ${step} of ${path.length} (${moveLabel(move)})` : `Start (${path.length} moves)`;
     this.previous.disabled = step === 0;
     this.next.disabled = step === path.length;
   }

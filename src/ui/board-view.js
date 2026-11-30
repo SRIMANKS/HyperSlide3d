@@ -1,4 +1,4 @@
-import { savePreferences, subscribePreferences } from '../preferences.js';
+import { boardAppearance, savePreferences, subscribePreferences } from '../preferences.js';
 import { TARGET_ID } from '../puzzle/rules.js';
 import { PuzzleScene } from '../scene.js';
 import { BoardInput } from './board-input.js';
@@ -8,10 +8,10 @@ import { icon } from './icons.js';
 function boardMarkup(previewOnly, overlay) {
   return `
     <section class="game" aria-label="${previewOnly ? 'Layout preview' : 'Puzzle board'}">
-      <div class="playfield" data-orbit="${previewOnly}">
+      <div class="playfield board-surface" data-orbit="${previewOnly}">
         <div class="canvas-area"></div>
         <div class="board-top">
-          <div class="board-size"><span>${previewOnly ? 'PREVIEW' : 'BOARD'}</span><strong>4 × 4 × 4</strong></div>
+          <div class="board-size">4 × 4 × 4</div>
           <div class="view-tools">
             ${previewOnly ? '<button class="button preview-locate" aria-pressed="false">Locate target</button>' : `<button class="button orbit-button" aria-pressed="false" title="Toggle orbit mode">${icon('orbit')} Orbit</button>`}
             <button class="button xray-button" type="button" aria-pressed="false" title="Show through blocked pieces and trace the exit lane">X-ray</button>
@@ -88,7 +88,7 @@ export class BoardView {
     });
     this.locate?.addEventListener('click', () => {
       this.cancelDrag();
-      this.select(this.selected === TARGET_ID ? null : TARGET_ID);
+      this.select(this.selected === TARGET_ID ? null : TARGET_ID, { reveal: true });
     });
     center.addEventListener('click', () => {
       this.cancelDrag();
@@ -117,23 +117,20 @@ export class BoardView {
       button.addEventListener('click', () => setPlane(button.dataset.plane));
     }
     let defaultPlane;
-    subscribePreferences(({ showGrid, movePlane, xray }, palette) => {
-      const root = document.documentElement;
-      this.scene.setDisplay({
-        showGrid, xray, palette, dark: root.dataset.theme === 'dark',
-        reducedMotion: root.hasAttribute('data-reduced-motion'),
-      });
+    subscribePreferences((preferences, palette) => {
+      const { movePlane, xray } = preferences;
+      this.scene.setDisplay(boardAppearance(preferences, palette));
       xrayButton.setAttribute('aria-pressed', String(xray));
       if (!previewOnly && movePlane !== defaultPlane) setPlane(movePlane);
       defaultPlane = movePlane;
     });
   }
 
-  setBoard(board) {
+  setBoard(board, options) {
     this.cancelDrag();
     this.board = board;
     this.selected = null;
-    this.scene?.setBoard(board);
+    this.scene?.setBoard(board, options);
     this.layersButton.setAttribute('aria-pressed', 'false');
     if (this.input) this.playfield.dataset.orbit = String(this.input.orbitMode);
     this.locate?.setAttribute('aria-pressed', 'false');
@@ -160,10 +157,10 @@ export class BoardView {
     this.playfield.dataset.orbit = String(enabled || this.input.orbitMode);
   }
 
-  select(id) {
+  select(id, { reveal } = {}) {
     this.selected = id;
     this.locate?.setAttribute('aria-pressed', String(id === TARGET_ID));
-    this.scene?.highlight(id, this.input?.hovered);
+    this.scene?.highlight(id, this.input?.hovered, reveal);
   }
 
   cancelDrag() {

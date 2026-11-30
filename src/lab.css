@@ -2,16 +2,12 @@
   grid-template-columns: minmax(280px, 355px) minmax(0, 1fr);
   gap: clamp(24px, 3.5vw, 54px);
 }
-.lab-intro h1 { font-size: clamp(42px, 4.3vw, 63px); }
-.lab-intro p { margin-top: 14px; }
 .lab-form {
   display: grid;
   gap: 17px;
   margin-top: 21px;
-  padding: 19px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--surface);
+  padding: 17px 0 0;
+  border-top: 1px solid var(--line);
 }
 .lab-form fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 .lab-form legend { padding: 0; margin-bottom: 7px; color: var(--ink); }
@@ -116,7 +112,6 @@
 
 @media (max-width: 690px) {
   .lab-workspace { grid-template-columns: 1fr; }
-  .lab-intro h1 { font-size: 44px; }
   .lab-intro p { margin-top: 5px; }
   .lab-form { margin-top: 14px; }
   .lab-results .playfield { height: clamp(330px, 55svh, 470px); }
@@ -129,7 +124,7 @@
   margin-top: 18px;
   padding: 17px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
   background: var(--surface);
 }
 .solver-heading h2 { font: 700 22px / 1.15 var(--display); letter-spacing: -0.04em; }

@@ -19,16 +19,16 @@ const batchMinutes = LEVELS_BATCH_MS / 60_000;
 const solveSeconds = SLICE_SOLVE_BUDGET.maxMs / 1_000;
 
 document.querySelector('#app').innerHTML = `
-  ${header('3D sliding puzzle', '<a class="button" href="/lab/">Generator lab</a><a class="button" href="/">Game</a>')}
+  ${header('levels')}
   <main class="levels-page">
     <section class="levels-hero">
       <div class="intro">
-        <h1>Levels<span>.</span></h1>
+        <h1>Levels</h1>
         <p>Play the three highest-ranked puzzles from a timed search of sliced layouts.</p>
       </div>
       <section class="batch-card" aria-labelledby="batch-heading">
         <div class="batch-heading">
-          <div><h2 id="batch-heading">Seed search</h2><p>${rangeLabel} moves · ${solveSeconds}s per solve</p></div>
+          <div><h2 id="batch-heading">Seed search</h2><p>Target ${rangeLabel} moves with up to ${solveSeconds}s per solve.</p></div>
           <button class="button primary" type="button" id="start-batch">Run ${batchMinutes}-minute search</button>
           <button class="button" type="button" id="stop-batch" hidden>Stop search</button>
         </div>
@@ -125,7 +125,7 @@ function renderSummary() {
 
 function levelRecord(level) {
   const best = loadGameSave(writeSpec(level)).bestMoves;
-  return best ? ` · Best ${scoreRun(level.depth, best)}/100` : '';
+  return best ? `. Best ${scoreRun(level.depth, best)}/100` : '';
 }
 
 function selectLevel(level) {
@@ -136,7 +136,7 @@ function selectLevel(level) {
   }
   byId('level-preview').hidden = false;
   byId('level-title').textContent = level.seed;
-  byId('level-detail').textContent = `${level.depth} moves · ${level.blocks} movable blocks${levelRecord(level)}`;
+  byId('level-detail').textContent = `Par ${level.depth} with ${level.blocks} movable blocks${levelRecord(level)}.`;
   byId('play-level').href = writeSpec(level);
   byId('inspect-level').href = writeSpec(level, '/lab/');
   boardView ??= new BoardView(byId('rank-board'), { previewOnly: true });
@@ -163,7 +163,7 @@ function renderRanked() {
     button.innerHTML = '<span class="rank-number"></span><span class="rank-info"><strong></strong><span></span></span>';
     button.querySelector('.rank-number').textContent = String(index + 1);
     button.querySelector('strong').textContent = level.seed;
-    button.querySelector('.rank-info > span').textContent = `${level.depth} moves · ${level.branching.toFixed(1)} alternatives per move${levelRecord(level)}`;
+    button.querySelector('.rank-info > span').textContent = `Par ${level.depth}, ${level.branching.toFixed(1)} alternatives per move${levelRecord(level)}.`;
     button.addEventListener('click', () => selectLevel(level));
     return button;
   });
@@ -175,7 +175,7 @@ function renderRunPicker() {
   runPicker.replaceChildren(...runs.map(run => {
     const title = run.batch.top[0]?.seed ?? 'No eligible levels';
     const when = run.savedAt ? shortDate.format(new Date(run.savedAt)) : run.id === 'built-in-clear' ? 'Included' : 'Previous run';
-    return new Option(`${title} · ${when}`, run.id);
+    return new Option(`${title} (${when})`, run.id);
   }));
   if (activeRun) runPicker.value = activeRun.id;
   runPicker.disabled = runs.length === 0;
@@ -256,7 +256,7 @@ function startSearch() {
     runs = loadLevelRuns();
     showRun(run);
     if (downloadRuns.checked) {
-      const name = filenamePart(run.batch.top[0]?.seed ?? 'BLOX');
+      const name = filenamePart(run.batch.top[0]?.seed ?? 'Hyperslide3D');
       downloadArchive([run], `${name}-top-three-${run.id.slice(0, 8)}.json`);
     }
     batchStatus.textContent = `Search complete. ${number.format(data.eligible)} eligible levels.`;
@@ -279,7 +279,7 @@ runPicker.addEventListener('change', () => {
   const run = runs.find(item => item.id === runPicker.value);
   if (run) showRun(run);
 });
-byId('export-runs').addEventListener('click', () => downloadArchive(runs, 'BLOX-level-archive.json'));
+byId('export-runs').addEventListener('click', () => downloadArchive(runs, 'Hyperslide3D-level-archive.json'));
 byId('save-level').addEventListener('click', () => {
   if (!selected) return;
   const run = {
@@ -305,7 +305,7 @@ archiveInput.addEventListener('change', async () => {
       : added ? `Imported ${number.format(added)} ${added === 1 ? 'ranking' : 'rankings'}.`
         : 'These rankings were already saved.';
   } catch {
-    archiveStatus.textContent = 'This file is not a compatible BLOX level archive.';
+    archiveStatus.textContent = 'Choose a compatible Hyperslide3D level archive.';
   }
 });
 renderSummary();

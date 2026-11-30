@@ -30,11 +30,11 @@ function slider(name, label, suffix = '') {
 }
 
 document.querySelector('#app').innerHTML = `
-  ${header('3D sliding puzzle', '<a class="button" id="lab-levels-link" href="/levels/">Levels</a><a class="button" href="/">Game</a>')}
+  ${header('lab')}
   <main class="workspace lab-workspace">
     <aside class="lab-sidebar" aria-label="Generator settings">
       <div class="intro lab-intro">
-        <h1>Generator lab<span>.</span></h1>
+        <h1>Generator lab</h1>
         <p>Build a seeded layout, check its difficulty, and try it on the board.</p>
       </div>
 
@@ -176,7 +176,7 @@ function renderValidation(validation, error) {
   const rejected = reason === 'preflight' ? 'Failed slice checks' : reason === 'depth' ? 'Outside the 10–15 move range' : REJECTION_LABELS[reason];
   heading.textContent = accepted
     ? 'Eligible for Levels'
-    : `Rejected · ${rejected}`;
+    : rejected;
   box.replaceChildren(heading);
   for (const issue of issues ?? []) {
     const line = document.createElement('span');
@@ -185,7 +185,7 @@ function renderValidation(validation, error) {
   }
   if (metrics) {
     const line = document.createElement('span');
-    line.textContent = `${metrics.macroMoves} logical moves · ${metrics.distinctBlocks} blocks moved · ${metrics.blockSwitches} switches · chain depth ${metrics.blockingChainDepth} · ${Math.round(metrics.glideRatio * 100)}% open glides${branching == null ? '' : ` · ${branching.toFixed(1)} alternatives per move`}`;
+    line.textContent = `The solution uses ${metrics.macroMoves} moves across ${metrics.distinctBlocks} blocks with ${metrics.blockSwitches} switches. Chain depth is ${metrics.blockingChainDepth} and ${Math.round(metrics.glideRatio * 100)}% of target moves are open glides.${branching == null ? '' : ` It averages ${branching.toFixed(1)} alternatives per move.`}`;
     box.append(line);
   }
   permitPlay(accepted);
@@ -222,7 +222,7 @@ function generatePreview() {
   permitPlay(validationMode === 'open');
   solver.setLayout(board, { mode: validationMode, preflight });
   window.history.replaceState(null, '', writeSpec(spec, '/lab/'));
-  byId('preview-seed').textContent = `${spec.seed} · ${board.exit.face} exit`;
+  byId('preview-seed').textContent = `${spec.seed} (${board.exit.face} exit)`;
   byId('placed-count').textContent = stats.blocks;
   const fill = Math.round(100 * stats.occupiedCells / stats.totalCells);
   byId('actual-fill').textContent = `${fill}%`;

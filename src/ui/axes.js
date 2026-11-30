@@ -3,7 +3,7 @@ export const planes = { Auto: [0, 1, 2], XY: [0, 1], XZ: [0, 2], YZ: [1, 2] };
 
 export function drawAxes(canvas, scene) {
   const context = canvas.getContext('2d');
-  const dark = document.documentElement.dataset.theme === 'dark';
+  const dark = scene.dark;
   const colors = dark ? ['#f897ac', '#62dbb9', '#aab2ff'] : ['#b94065', '#087d66', '#4f53bd'];
   context.clearRect(0, 0, 144, 144);
   const origin = 72;

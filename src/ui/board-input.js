@@ -48,6 +48,7 @@ export class BoardInput {
   start(event) {
     const { board, playfield } = this.view;
     if (!board || this.drag || hasEscaped(board) || (event.button !== 0 && event.button !== 2)) return;
+    this.scene.finishOpening();
     const { pointerId: pointer, clientX: x, clientY: y } = event;
     const orbitGesture = event.ctrlKey || event.metaKey || event.button === 2 || this.orbitMode || this.scene.peek;
     const id = orbitGesture ? null : this.scene.pick(x, y);
