@@ -1,17 +1,11 @@
 import { Peer } from 'peerjs';
 
 const PROTOCOL = 'hyperslide3d-battle-v2';
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const OPEN_MS = 12_000;
+const SIGNAL_MS = 12_000;
+const CHANNEL_MS = 25_000;
 
-export function newRoomCode() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(8)), value =>
-    CODE_ALPHABET[value % CODE_ALPHABET.length]).join('');
-}
-
-export function normalizeRoomCode(value) {
-  const code = value.trim().toUpperCase().replaceAll('-', '');
-  return /^[A-HJ-NP-Z2-9]{8}$/.test(code) ? code : '';
+function connectionError(type) {
+  return Object.assign(new Error(type), { type });
 }
 
 function options() {
@@ -29,7 +23,7 @@ function options() {
   };
 }
 
-function waitFor({ signal, timeout, subscribe }) {
+function waitFor({ signal, timeout, timeoutType, subscribe }) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const finish = (callback, value) => {
@@ -40,7 +34,7 @@ function waitFor({ signal, timeout, subscribe }) {
     };
     const fail = error => finish(reject, error);
     const abort = () => fail(signal.reason);
-    const timer = timeout && setTimeout(() => fail(new Error('Connection timed out.')), timeout);
+    const timer = timeout && setTimeout(() => fail(connectionError(timeoutType)), timeout);
     const unsubscribe = subscribe(value => finish(resolve, value), fail);
     signal.addEventListener('abort', abort, { once: true });
   });
@@ -49,7 +43,7 @@ function waitFor({ signal, timeout, subscribe }) {
 function openPeer(id, signal) {
   const peer = id ? new Peer(id, options()) : new Peer(options());
   return waitFor({
-    signal, timeout: OPEN_MS,
+    signal, timeout: SIGNAL_MS, timeoutType: 'signaling-timeout',
     subscribe(open, fail) {
       const connected = () => open(peer);
       peer.on('open', connected);
@@ -70,15 +64,20 @@ function makeLink(peer, channel, host, signal) {
   const handleClose = () => {
     if (ended) return;
     ended = true;
+    signal.removeEventListener('abort', handleClose);
     peer.destroy();
     closed?.();
   };
   channel.on('data', data => {
+    // Keep signaling until the opponent has sent game data. Either browser
+    // can report its channel open before the other is finished negotiating.
+    if (peer.open) peer.disconnect();
     if (receiver) receiver(data);
     else if (inbox.length < 32) inbox.push(data);
   });
   channel.on('close', handleClose);
   channel.on('error', handleClose);
+  signal.addEventListener('abort', handleClose, { once: true });
   return {
     host,
     send(message) {
@@ -95,18 +94,16 @@ function makeLink(peer, channel, host, signal) {
       closed = null;
       handleClose();
     },
-    cancel: handleClose,
   };
 }
 
 async function openChannel(peer, channel, host, signal) {
-  const link = makeLink(peer, channel, host, signal);
   if (!channel.open) {
     await waitFor({
-      signal, timeout: OPEN_MS,
+      signal, timeout: CHANNEL_MS, timeoutType: 'channel-timeout',
       subscribe(open, fail) {
-        const ended = () => fail(new Error('The opponent did not connect.'));
-        const onError = error => fail(error);
+        const ended = () => fail(connectionError('channel-closed'));
+        const onError = error => fail(error.type ? error : connectionError('channel-error'));
         channel.on('open', open);
         channel.on('close', ended);
         channel.on('error', onError);
@@ -119,11 +116,8 @@ async function openChannel(peer, channel, host, signal) {
     });
   }
   signal.throwIfAborted();
-  signal.addEventListener('abort', link.cancel, { once: true });
-  // The data channel stays open when signaling disconnects. This reopens the
-  // public waiting slot for the next pair while the current match is played.
-  peer.disconnect();
-  return link;
+  if (!channel.open) throw connectionError('channel-closed');
+  return makeLink(peer, channel, host, signal);
 }
 
 function waitForOpponent(peer, mode, difficulty, signal) {
@@ -136,7 +130,7 @@ function waitForOpponent(peer, mode, difficulty, signal) {
           && (mode === 'room' || data.difficulty === difficulty)) open(channel);
         else channel.close();
       };
-      const disconnected = () => fail(new Error('Lost the connection to the lobby.'));
+      const disconnected = () => fail(connectionError('disconnected'));
       peer.on('connection', incoming);
       peer.on('error', fail);
       peer.on('disconnected', disconnected);
@@ -147,15 +141,25 @@ function waitForOpponent(peer, mode, difficulty, signal) {
   });
 }
 
-async function hostMatch(peer, mode, difficulty, signal) {
+async function hostMatch(peer, mode, difficulty, { signal, onWaiting, onConnecting }) {
   try {
-    const channel = await waitForOpponent(peer, mode, difficulty, signal);
-    const refuse = other => other.close();
-    peer.on('connection', refuse);
-    try {
-      return await openChannel(peer, channel, true, signal);
-    } finally {
-      peer.off('connection', refuse);
+    let retrying = false;
+    for (;;) {
+      const waiting = waitForOpponent(peer, mode, difficulty, signal);
+      onWaiting(retrying);
+      const channel = await waiting;
+      const refuse = other => other.close();
+      peer.on('connection', refuse);
+      try {
+        onConnecting();
+        return await openChannel(peer, channel, true, signal);
+      } catch (error) {
+        channel.close();
+        if (signal.aborted || peer.destroyed || peer.disconnected) throw error;
+        retrying = true;
+      } finally {
+        peer.off('connection', refuse);
+      }
     }
   } catch (error) {
     peer.destroy();
@@ -163,7 +167,7 @@ async function hostMatch(peer, mode, difficulty, signal) {
   }
 }
 
-async function joinMatch(id, mode, difficulty, signal) {
+async function joinMatch(id, mode, difficulty, { signal, onConnecting }) {
   const peer = await openPeer(null, signal);
   try {
     const channel = peer.connect(id, {
@@ -171,7 +175,8 @@ async function joinMatch(id, mode, difficulty, signal) {
       serialization: 'json',
       metadata: { protocol: PROTOCOL, mode, difficulty },
     });
-    if (!channel) throw new Error('Could not open a connection.');
+    if (!channel) throw connectionError('channel-error');
+    onConnecting();
     return await openChannel(peer, channel, false, signal);
   } catch (error) {
     peer.destroy();
@@ -179,12 +184,12 @@ async function joinMatch(id, mode, difficulty, signal) {
   }
 }
 
-export async function connectBattle({ mode, difficulty, code, signal, onWaiting }) {
-  if (mode === 'join') return joinMatch(`${PROTOCOL}-room-${code}`, 'room', difficulty, signal);
+export async function connectBattle({ mode, difficulty, code, ...connection }) {
+  const { signal } = connection;
+  if (mode === 'join') return joinMatch(`${PROTOCOL}-room-${code}`, 'room', difficulty, connection);
   if (mode === 'create') {
     const peer = await openPeer(`${PROTOCOL}-room-${code}`, signal);
-    onWaiting();
-    return hostMatch(peer, 'room', difficulty, signal);
+    return hostMatch(peer, 'room', difficulty, connection);
   }
 
   const id = `${PROTOCOL}-queue-${difficulty}`;
@@ -195,15 +200,14 @@ export async function connectBattle({ mode, difficulty, code, signal, onWaiting 
     } catch (error) {
       if (error.type !== 'unavailable-id') throw error;
       try {
-        return await joinMatch(id, 'quick', difficulty, signal);
+        return await joinMatch(id, 'quick', difficulty, connection);
       } catch (joinError) {
         signal.throwIfAborted();
         if (attempt === 4) throw joinError;
       }
     }
     if (peer) {
-      onWaiting();
-      return hostMatch(peer, 'quick', difficulty, signal);
+      return hostMatch(peer, 'quick', difficulty, connection);
     }
     await new Promise(resolve => setTimeout(resolve, 200 + Math.random() * 700));
     signal.throwIfAborted();

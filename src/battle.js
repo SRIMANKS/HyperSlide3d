@@ -3,8 +3,9 @@ import '@fontsource-variable/space-grotesk';
 import './style.css';
 import './battle.css';
 import { DIFFICULTIES, ROUND_COUNT, battleLevel } from './battle/catalog.js';
-import { connectBattle, newRoomCode, normalizeRoomCode } from './battle/link.js';
+import { connectBattle } from './battle/link.js';
 import { BattleMatch, matchTotals } from './battle/match.js';
+import { newRoomCode, normalizeRoomCode } from './battle/room-code.js';
 import { buildPuzzle } from './puzzle/index.js';
 import { hasEscaped, slideLimit, TARGET_ID } from './puzzle/rules.js';
 import { subscribePreferences } from './preferences.js';
@@ -46,9 +47,9 @@ document.querySelector('#app').innerHTML = `
           <h2 id="battle-room-title">Private room</h2>
           <button class="button" id="battle-create" type="button">Create room</button>
           <form id="battle-join" class="battle-join">
-            <label for="battle-code">Room code</label>
+            <label for="battle-code">Room code or invite link</label>
             <div class="seed-row">
-              <input id="battle-code" type="text" maxlength="9" placeholder="8-character code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+              <input id="battle-code" type="text" placeholder="Enter code or paste link" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
               <button class="button" type="submit">Join room</button>
             </div>
           </form>
@@ -58,7 +59,10 @@ document.querySelector('#app').innerHTML = `
           <h2 id="battle-waiting-title"></h2>
           <div class="battle-invite" id="battle-invite" hidden>
             <span>Room code</span><strong id="battle-created-code"></strong>
-            <button class="button" id="battle-copy" type="button">Copy invite link</button>
+            <div class="battle-invite-actions">
+              <button class="button" id="battle-copy-code" type="button">Copy code</button>
+              <button class="button" id="battle-copy-link" type="button">Copy invite link</button>
+            </div>
           </div>
           <button class="button" id="battle-cancel" type="button">Cancel</button>
         </div>
@@ -129,6 +133,8 @@ const clockReadout = byId('battle-clock');
 const clockLabel = byId('battle-clock-label');
 const timeFill = byId('battle-time-fill');
 const codeInput = byId('battle-code');
+const localAddress = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+byId('battle-copy-link').hidden = localAddress;
 const matchSection = byId('battle-match');
 const difficultyInput = byId('battle-difficulty');
 const leave = byId('battle-leave');
@@ -201,6 +207,21 @@ function resetLobby(message = '', focus = byId('battle-quick')) {
   focus.focus({ preventScroll: true });
 }
 
+function connectionMessage(mode, type) {
+  if (mode === 'join' && type === 'peer-unavailable') {
+    return 'No open room found. Check the code and have the host keep Battle open. If you have an older tab, reload and create a fresh room.';
+  }
+  if (mode === 'create' && type === 'unavailable-id') return 'That room code was taken. Create another room.';
+  if (['channel-timeout', 'channel-error', 'webrtc', 'negotiation-failed'].includes(type)) {
+    return 'The two devices could not connect. Keep the host tab open and retry. If it keeps failing, try a different network.';
+  }
+  if (type === 'channel-closed' || type === 'connection-closed') {
+    return 'The other device disconnected before joining. Try again while both tabs are open.';
+  }
+  if (type === 'browser-incompatible') return 'This browser cannot make the connection. Try Battle in another browser.';
+  return 'Could not reach the Battle lobby. Check your connection and try again.';
+}
+
 async function connect(mode, code = '') {
   if (session) return;
   const chosen = difficulty();
@@ -216,16 +237,20 @@ async function connect(mode, code = '') {
   try {
     link = await connectBattle({
       mode, code, difficulty: chosen, signal: connection.signal,
-      onWaiting: () => {
+      onWaiting: retrying => {
         if (mode === 'create') showRoomCode(code);
-        lobbyStatus.textContent = mode === 'create' ? 'Share the code or invite link with your opponent.' : 'Waiting for an opponent…';
+        if (retrying) lobbyStatus.textContent = 'The connection failed. Your room is still open.';
+        else lobbyStatus.textContent = mode !== 'create' ? 'Waiting for an opponent…'
+          : localAddress ? 'Share this code and keep this tab open. Your opponent needs Battle open on their device.'
+            : 'Share the code or invite link, then keep this tab open.';
+      },
+      onConnecting: () => {
+        lobbyStatus.textContent = 'Connecting the two devices…';
       },
     });
   } catch (error) {
     if (session !== connection) return;
-    const message = mode === 'join' && error.type === 'peer-unavailable' ? 'Room unavailable. Check the code or ask for a new invite.'
-      : mode === 'create' && error.type === 'unavailable-id' ? 'That room code was taken. Create another room.'
-      : 'Could not connect. Try again.';
+    const message = connectionMessage(mode, error.type);
     resetLobby(message, mode === 'join' ? codeInput : mode === 'create' ? byId('battle-create') : undefined);
     return;
   }
@@ -424,21 +449,25 @@ byId('battle-cancel').addEventListener('click', () => resetLobby('Matchmaking ca
 leave.addEventListener('click', () => resetLobby());
 rematchButton.addEventListener('click', () => match?.requestRematch());
 byId('battle-locate').addEventListener('click', () => selectPiece(TARGET_ID, true));
-byId('battle-copy').addEventListener('click', async () => {
+async function copyInvite(link) {
   const code = byId('battle-created-code').textContent;
   try {
-    await navigator.clipboard.writeText(inviteLink(code));
-    lobbyStatus.textContent = 'Invite link copied.';
+    await navigator.clipboard.writeText(link ? inviteLink(code) : code);
+    lobbyStatus.textContent = link ? 'Invite link copied.' : 'Room code copied.';
   } catch {
     lobbyStatus.textContent = `Share room code ${code} with your opponent.`;
   }
-});
+}
+byId('battle-copy-code').addEventListener('click', () => copyInvite(false));
+byId('battle-copy-link').addEventListener('click', () => copyInvite(true));
 byId('battle-join').addEventListener('submit', event => {
   event.preventDefault();
   const code = normalizeRoomCode(codeInput.value);
-  if (code) connect('join', code);
-  else {
-    lobbyStatus.textContent = 'Enter the eight character room code.';
+  if (code) {
+    codeInput.value = code;
+    connect('join', code);
+  } else {
+    lobbyStatus.textContent = 'Enter an eight-character room code or paste a Battle invite link.';
     codeInput.focus();
   }
 });

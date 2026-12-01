@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIFFICULTIES, ROUND_COUNT, battleLevel } from '../src/battle/catalog.js';
 import { BattleMatch, matchTotals } from '../src/battle/match.js';
+import { newRoomCode, normalizeRoomCode } from '../src/battle/room-code.js';
 import { buildPuzzle } from '../src/puzzle/index.js';
 import { availableSlides } from '../src/puzzle/rules.js';
 import { solvePuzzle } from '../src/puzzle/solver/index.js';
@@ -31,6 +32,15 @@ function pairedMatch() {
   deliver();
   return { host, guest, deliver };
 }
+
+test('room joins accept the displayed code and the full copied invite', () => {
+  const code = newRoomCode();
+  assert.equal(normalizeRoomCode(code), code);
+  assert.equal(normalizeRoomCode(' j7km - 3nq9 '), 'J7KM3NQ9');
+  assert.equal(normalizeRoomCode(`https://game.example/battle/?room=${code.toLowerCase()}#join`), code);
+  assert.equal(normalizeRoomCode('https://game.example/battle/?seed=J7KM3NQ9'), '');
+  assert.equal(normalizeRoomCode('J7KM3NQ90'), '');
+});
 
 test('both peers share four rounds and a 2–2 match uses the total points', () => {
   const { host, guest, deliver } = pairedMatch();

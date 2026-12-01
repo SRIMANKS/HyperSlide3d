@@ -48,7 +48,8 @@
 }
 .battle-invite span, .battle-round-head p { color: var(--muted); }
 .battle-invite strong { font: 700 21px var(--display); letter-spacing: .08em; }
-.battle-invite button { grid-column: 1 / -1; }
+.battle-invite-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.battle-invite-actions button { flex: 1; }
 .battle-message { margin-top: 10px; font-size: 14px; }
 .battle-table { width: 100%; margin: 12px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .battle-table th, .battle-table td { border-bottom: 1px solid var(--line); padding: 6px 3px; text-align: right; }
