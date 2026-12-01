@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import { DIFFICULTIES, ROUND_COUNT, battleLevel } from '../src/battle/catalog.js';
 import { BattleMatch, matchTotals } from '../src/battle/match.js';
 import { newRoomCode, normalizeRoomCode } from '../src/battle/room-code.js';
+import { searchBattleRound } from '../src/battle/round-search.js';
 import { buildPuzzle } from '../src/puzzle/index.js';
 import { availableSlides } from '../src/puzzle/rules.js';
 import { solvePuzzle } from '../src/puzzle/solver/index.js';
 
-function pairedMatch() {
+function pairedMatch({ difficulty = 'easy', findLevel } = {}) {
   const inbox = [];
   const close = () => {};
   const endpoints = [true, false].map((host, index) => ({
@@ -17,7 +18,8 @@ function pairedMatch() {
   }));
   const [host, guest] = endpoints.map(endpoint => {
     const match = new BattleMatch(endpoint, {
-      difficulty: endpoint.host ? 'easy' : null,
+      difficulty: endpoint.host ? difficulty : null,
+      findLevel: endpoint.host ? findLevel : undefined,
       onChange() {},
       onDisconnect(message) { assert.fail(message); },
     });
@@ -80,7 +82,7 @@ test('both peers share four rounds and a 2–2 match uses the total points', () 
   assert.ok(scores[1] < scores[0]);
   assert.equal(winner, 0);
 
-  const previousRounds = host.rounds;
+  const previousRounds = [...host.usedSeeds];
   guest.requestRematch();
   deliver();
   assert.equal(host.phase, 'complete');
@@ -93,7 +95,8 @@ test('both peers share four rounds and a 2–2 match uses the total points', () 
     assert.equal(match.phase, 'round');
     assert.deepEqual(match.results, []);
     assert.deepEqual(match.rematchVotes, [false, false]);
-    assert.ok(match.rounds.every(id => !previousRounds.includes(id)));
+    assert.equal(match.usedSeeds.length, 1);
+    assert.ok(!previousRounds.includes(match.usedSeeds[0]));
   }
   assert.deepEqual(guest.board, host.board);
 });
@@ -129,4 +132,28 @@ test('every Battle puzzle reproduces its published par', () => {
       assert.equal(solution.moveCount, par, board.seed);
     }
   }
+});
+
+test('a fresh Medium round skips used and out-of-range seeds before accepting a verified board', () => {
+  const [used, candidate] = DIFFICULTIES.medium.levels;
+  const seeds = [used[0], DIFFICULTIES.hard.levels[0][0], candidate[0]];
+  const result = searchBattleRound('medium', [used[0]], { maxMs: 8_000, seed: () => seeds.shift() });
+  assert.equal(result.seed, candidate[0]);
+  assert.equal(result.par, candidate[1]);
+});
+
+test('both players wait for the round picker and reconstruct the same Medium seed', async () => {
+  const { host, guest, deliver } = pairedMatch({
+    difficulty: 'medium',
+    async findLevel({ fallback }) { return fallback; },
+  });
+  assert.equal(host.phase, 'finding');
+  assert.equal(guest.phase, 'finding');
+  await new Promise(setImmediate);
+  deliver();
+  assert.equal(host.phase, 'round');
+  assert.equal(guest.phase, 'round');
+  assert.equal(guest.level.seed, host.level.seed);
+  assert.ok(host.level.par >= 20 && host.level.par <= 35);
+  assert.deepEqual(guest.board, host.board);
 });

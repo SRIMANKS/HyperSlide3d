@@ -17,8 +17,10 @@ const params = new URLSearchParams(location.search);
 const deep = params.get('v') !== String(SLICE_VERSION);
 if (deep) params.set('v', String(DEEP_SLICE_VERSION));
 const { version, constraints } = readSpec(params);
-const search = deep ? DEEP_SEARCH : SLICE_SEARCH;
-const rangeLabel = deep ? `${search.depthRange.min}+` : `${search.depthRange.min}–${search.depthRange.max}`;
+const openingCollection = params.get('collection');
+const search = openingCollection === 'medium' && deep ? { ...DEEP_SEARCH, depthRange: { min: 20, max: 35 } }
+  : deep ? DEEP_SEARCH : SLICE_SEARCH;
+const rangeLabel = search.depthRange.max == null ? `${search.depthRange.min}+` : `${search.depthRange.min}–${search.depthRange.max}`;
 const batchMinutes = search.durationMs / 60_000;
 const solveSeconds = search.maxSolveMs / 1_000;
 
@@ -97,7 +99,8 @@ downloadRuns.addEventListener('change', () => {
 });
 const shortDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
 let runs = loadLevelRuns();
-let activeRun = runs.find(run => run.batch.top[0]?.version === version)
+let activeRun = runs.find(run => run.collection && run.collection === openingCollection)
+  ?? runs.find(run => run.batch.top[0]?.version === version)
   ?? runs.find(run => run.batch.top.length) ?? runs[0];
 let collection = activeRun?.batch ?? { complete: false, top: [] };
 let snapshot = collection;
@@ -180,7 +183,7 @@ function renderRanked() {
 
 function renderRunPicker() {
   runPicker.replaceChildren(...runs.map(run => {
-    const title = run.batch.top[0]?.seed ?? 'No eligible levels';
+    const title = run.title ?? run.batch.top[0]?.seed ?? 'No eligible levels';
     const when = run.savedAt ? shortDate.format(new Date(run.savedAt))
       : run.id === 'previous-ranking' ? 'Previous run' : 'Included';
     return new Option(`${title} (${when})`, run.id);

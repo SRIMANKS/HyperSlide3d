@@ -1,7 +1,8 @@
 import { scoreRun } from '../levels/run-score.js';
-import { buildPuzzle } from '../puzzle/index.js';
+import { previewPuzzle } from '../puzzle/index.js';
 import { hasEscaped, moveBlock } from '../puzzle/rules.js';
-import { ROUND_COUNT, battleLevel, chooseRounds, validRounds } from './catalog.js';
+import { DEEP_SLICE_VERSION } from '../puzzle/spec.js';
+import { ROUND_COUNT, battleLevel, chooseRounds, isBattleLevel } from './catalog.js';
 
 const COUNTDOWN_MS = 3_000;
 const BREAK_MS = 5_000;
@@ -25,11 +26,12 @@ function validCounts(value) {
 }
 
 export class BattleMatch {
-  constructor(link, { difficulty, onChange, onDisconnect }) {
+  constructor(link, { difficulty, findLevel, onChange, onDisconnect }) {
     this.link = link;
     this.host = link.host;
     this.player = this.host ? 0 : 1;
     this.difficulty = difficulty;
+    this.findLevel = findLevel;
     this.onChange = onChange;
     this.onDisconnect = onDisconnect;
     this.round = -1;
@@ -38,6 +40,8 @@ export class BattleMatch {
     this.results = [];
     this.moves = [0, 0];
     this.rematchVotes = [false, false];
+    this.usedSeeds = [];
+    this.previousSeeds = [];
     this.oneWayMs = 0;
     this.finishedMove = false;
     this.disconnected = false;
@@ -60,6 +64,7 @@ export class BattleMatch {
 
   stop() {
     clearTimeout(this.timer);
+    this.roundSearch?.abort();
     this.link.close();
   }
 
@@ -71,22 +76,49 @@ export class BattleMatch {
     this.onDisconnect(message);
   }
 
-  prepare(round) {
+  prepare(round, level) {
+    const layout = previewPuzzle(level);
+    if (!layout.preflight?.passed || (level.version === DEEP_SLICE_VERSION && layout.depth !== level.par)) {
+      this.interrupt('The two boards could not be verified. Start a new match.');
+      return false;
+    }
     this.round = round;
-    this.level = battleLevel(this.difficulty, this.rounds[round]);
-    this.board = buildPuzzle(this.level);
+    this.level = level;
+    this.board = layout.board;
+    this.usedSeeds.push(level.seed);
     this.opponentBoard = this.host ? this.board : null;
     this.moves = [0, 0];
     this.finishedMove = false;
     this.phase = 'preparing';
     this.onChange();
+    return true;
   }
 
   nextRound() {
     const round = this.round + 1;
-    this.prepare(round);
-    this.watchPeer();
-    this.link.send({ type: 'prepare', round, difficulty: this.difficulty, rounds: this.rounds });
+    const fallback = battleLevel(this.difficulty, this.rounds[round]);
+    const announce = level => {
+      if (!this.prepare(round, level)) return;
+      this.watchPeer();
+      this.link.send({ type: 'prepare', round, difficulty: this.difficulty, level: { seed: level.seed, par: level.par } });
+    };
+    if (!this.findLevel) {
+      announce(fallback);
+      return;
+    }
+    this.phase = 'finding';
+    this.onChange();
+    this.link.send({ type: 'finding', round });
+    const search = new AbortController();
+    this.roundSearch = search;
+    const excludedSeeds = [...this.previousSeeds, ...this.usedSeeds];
+    this.findLevel({ difficulty: this.difficulty, fallback, excludedSeeds, signal: search.signal })
+      .catch(() => fallback)
+      .then(level => {
+        if (search.signal.aborted) return;
+        this.roundSearch = null;
+        announce(isBattleLevel(this.difficulty, level) && !excludedSeeds.includes(level.seed) ? level : fallback);
+      });
   }
 
   requestRematch() {
@@ -114,6 +146,10 @@ export class BattleMatch {
     this.series += 1;
     this.round = -1;
     this.results = [];
+    this.moves = [0, 0];
+    this.finishedMove = false;
+    this.previousSeeds = this.usedSeeds;
+    this.usedSeeds = [];
     this.rematchVotes = [false, false];
   }
 
@@ -214,17 +250,27 @@ export class BattleMatch {
       }
       return;
     }
-    if (message.type === 'prepare') {
+    if (message.type === 'finding') {
       const rematch = this.phase === 'complete' && this.rematchVotes.every(Boolean);
+      if ((rematch && message.round === 0)
+        || (['connecting', 'result'].includes(this.phase) && message.round === this.round + 1)) {
+        this.phase = 'finding';
+        this.watchPeer();
+        this.onChange();
+      }
+      return;
+    }
+    if (message.type === 'prepare') {
+      const rematch = (this.phase === 'complete' || this.phase === 'finding') && this.rematchVotes.every(Boolean);
       const nextRound = rematch ? 0 : this.round + 1;
-      if ((!rematch && !['connecting', 'result'].includes(this.phase)) || message.round !== nextRound
-        || message.round >= ROUND_COUNT || !validRounds(message.difficulty, message.rounds)
+      const { difficulty, level } = message;
+      if ((!rematch && !['connecting', 'finding', 'result'].includes(this.phase)) || message.round !== nextRound
+        || message.round >= ROUND_COUNT || !isBattleLevel(difficulty, level)
         || (this.difficulty && this.difficulty !== message.difficulty)
-        || (!rematch && this.rounds && this.rounds.some((id, index) => id !== message.rounds[index]))) return;
+        || this.usedSeeds.includes(level.seed) || (!rematch && this.previousSeeds.includes(level.seed))) return;
       if (rematch) this.resetForRematch();
-      this.difficulty = message.difficulty;
-      this.rounds = message.rounds;
-      this.prepare(message.round);
+      this.difficulty = difficulty;
+      if (!this.prepare(message.round, battleLevel(difficulty, level.seed, level.par))) return;
       this.readyTime = performance.now();
       this.watchPeer();
       this.link.send({ type: 'ready', round: this.round });

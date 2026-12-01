@@ -1,6 +1,6 @@
 import { Peer } from 'peerjs';
 
-const PROTOCOL = 'hyperslide3d-battle-v2';
+const PROTOCOL = 'hyperslide3d-battle-v3';
 const SIGNAL_MS = 12_000;
 const CHANNEL_MS = 25_000;
 

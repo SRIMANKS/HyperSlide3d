@@ -97,8 +97,10 @@ export function validateLevel(board, {
   minDistinctBlocks = 3,
   maxGlideRatio = 0.5,
   balanceFrontiers = false,
+  collectTrace = false,
+  onProgress,
 } = {}) {
-  const solution = solvePuzzle(board, { maxNodes, maxMs, balanceFrontiers });
+  const solution = solvePuzzle(board, { maxNodes, maxMs, balanceFrontiers, collectTrace, onProgress });
   if (!solution.solvable) {
     const reason = solution.status === 'budget' ? 'timeout' : 'unsolvable';
     return { accepted: false, reason, tier: null, metrics: null, solution };

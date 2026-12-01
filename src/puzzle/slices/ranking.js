@@ -26,9 +26,11 @@ export function evaluateSlice(layout, {
   maxNodes = SLICE_SOLVE_BUDGET.maxNodes,
   maxMs = SLICE_SOLVE_BUDGET.maxMs,
   depthRange = LEVEL_DEPTH_RANGE,
+  collectTrace = false,
+  onProgress,
 } = {}) {
   if (!layout.preflight.passed) return { accepted: false, reason: 'preflight', issues: layout.preflight.issues, solution: null };
-  const verification = validateLevel(layout.board, { maxNodes, maxMs, balanceFrontiers: true });
+  const verification = validateLevel(layout.board, { maxNodes, maxMs, balanceFrontiers: true, collectTrace, onProgress });
   if (!verification.accepted) return verification;
   const depth = verification.solution.moveCount;
   if (depth < depthRange.min || (depthRange.max != null && depth > depthRange.max)) {

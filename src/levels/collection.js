@@ -2,11 +2,15 @@ import { SLICE_VERSION, writeSpec } from '../puzzle/spec.js';
 import { isSavedRun, makeSavedRun } from './archive-format.js';
 import curated from './curated.json' with { type: 'json' };
 import deepArchive from './deep-collection.json' with { type: 'json' };
+import mediumArchive from './medium-collection.json' with { type: 'json' };
 
 const prefix = `blox-ranked-run-v${SLICE_VERSION}:`;
 const legacyKey = `blox-levels-v${SLICE_VERSION}`;
 const builtIn = { id: 'built-in-clear', savedAt: null, batch: curated };
-const builtInDeep = { ...deepArchive.runs[0], savedAt: null };
+const builtInDeep = { ...deepArchive.runs[0], savedAt: null, collection: 'hard', title: 'Hard collection (52–67 moves)' };
+const builtInMedium = { ...mediumArchive.runs[0], savedAt: null, collection: 'medium', title: 'Medium collection (20–35 moves)' };
+const builtIns = [builtIn, builtInDeep, builtInMedium];
+const builtInIds = new Set(builtIns.map(run => run.id));
 const memory = new Map();
 
 function readLocalRuns() {
@@ -32,18 +36,17 @@ function readLocalRuns() {
 
 export function loadLevelRuns() {
   const runs = new Map();
-  for (const run of [builtIn, builtInDeep, ...readLocalRuns(), ...memory.values()]) {
+  for (const run of [...builtIns, ...readLocalRuns(), ...memory.values()]) {
     if (isSavedRun(run) && !runs.has(run.id)) runs.set(run.id, run);
   }
   return [...runs.values()].sort((a, b) => {
     const byDate = (b.savedAt ?? '').localeCompare(a.savedAt ?? '');
-    return byDate || Number(a.id === builtIn.id || a.id === builtInDeep.id)
-      - Number(b.id === builtIn.id || b.id === builtInDeep.id);
+    return byDate || Number(builtInIds.has(a.id)) - Number(builtInIds.has(b.id));
   });
 }
 
 export function loadLevelCollection() {
-  const runs = loadLevelRuns().filter(run => run.id !== builtInDeep.id);
+  const runs = loadLevelRuns().filter(run => run.id !== builtInDeep.id && run.id !== builtInMedium.id);
   return (runs.find(run => run.batch.top.length)?.batch ?? runs[0]?.batch)
     ?? { complete: false, top: [] };
 }

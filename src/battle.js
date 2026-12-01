@@ -5,6 +5,7 @@ import './battle.css';
 import { DIFFICULTIES, ROUND_COUNT, battleLevel } from './battle/catalog.js';
 import { connectBattle } from './battle/link.js';
 import { BattleMatch, matchTotals } from './battle/match.js';
+import { pickBattleRound } from './battle/pick-round.js';
 import { newRoomCode, normalizeRoomCode } from './battle/room-code.js';
 import { buildPuzzle } from './puzzle/index.js';
 import { hasEscaped, slideLimit, TARGET_ID } from './puzzle/rules.js';
@@ -15,10 +16,10 @@ import { pieceLabel } from './ui/piece-label.js';
 import { playPuzzleSound } from './ui/puzzle-audio.js';
 import { header } from './ui/shared.js';
 
-const labels = Object.entries(DIFFICULTIES).map(([id, { label, range, seconds }]) => `
+const labels = Object.entries(DIFFICULTIES).map(([id, { label, depth, seconds }]) => `
   <label class="battle-tier">
     <input type="radio" name="difficulty" value="${id}" ${id === 'easy' ? 'checked' : ''}>
-    <strong>${label}</strong><span>${range}</span><span>${seconds / 60} min</span>
+    <strong>${label}</strong><span>${depth.min}–${depth.max} moves</span><span>${seconds / 60} min</span>
   </label>
 `).join('');
 const playerRows = ['You', 'Opponent'].map((name, index) => `
@@ -266,6 +267,7 @@ async function connect(mode, code = '') {
   displayedCanSlide = false;
   match = new BattleMatch(link, {
     difficulty: mode === 'join' ? null : chosen,
+    findLevel: pickBattleRound,
     onChange: renderMatch,
     onDisconnect: renderMatch,
   });
@@ -388,6 +390,7 @@ function renderMatch() {
   const roundTied = wins[0] === wins[1];
   const messages = {
     connecting: 'Connecting to your opponent…',
+    finding: 'Finding a puzzle that matches this difficulty…',
     preparing: 'Getting both boards ready…',
     round: match.finishedMove ? 'Checking your finish…'
       : match.canSlide() ? 'Go. Slide the target cube through the exit.' : 'Round starts in three seconds.',

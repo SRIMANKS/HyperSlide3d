@@ -1,0 +1,214 @@
+{
+  "format": "blox-level-archive",
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "id": "d01f3656-9f44-4dc0-9926-1001f075a762",
+      "savedAt": "2026-12-01T18:44:15.741Z",
+      "batch": {
+        "complete": true,
+        "elapsedMs": 30008.220375,
+        "durationMs": 30000,
+        "generated": 4533,
+        "attempted": 181,
+        "solved": 181,
+        "eligible": 181,
+        "rejected": {
+          "state-limit": 2206,
+          "depth": 1587,
+          "no-deep-start": 559
+        },
+        "preflightIssues": {},
+        "lengths": {
+          "20": 29,
+          "21": 34,
+          "22": 18,
+          "23": 13,
+          "24": 16,
+          "25": 13,
+          "26": 16,
+          "27": 9,
+          "28": 11,
+          "29": 6,
+          "30": 2,
+          "31": 1,
+          "32": 3,
+          "33": 3,
+          "34": 4,
+          "35": 3
+        },
+        "averageGenerationMs": 6.3854567295389275,
+        "averageSolveMs": 5.434910414364643,
+        "maxSolveMs": 8000,
+        "maxNodes": 100000,
+        "depthRange": {
+          "min": 20,
+          "max": 35
+        },
+        "version": 6,
+        "top": [
+          {
+            "seed": "MEDIUM-261202-3059",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 35,
+            "branching": 3,
+            "score": 38,
+            "blocks": 11
+          },
+          {
+            "seed": "MEDIUM-261202-1371",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 33,
+            "branching": 2.6363636363636362,
+            "score": 35.793744714375094,
+            "blocks": 9
+          },
+          {
+            "seed": "MEDIUM-261202-2984",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 31,
+            "branching": 2.5161290322580645,
+            "score": 33.72098202158508,
+            "blocks": 11
+          },
+          {
+            "seed": "MEDIUM-261202-3892",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 30,
+            "branching": 3.3333333333333335,
+            "score": 33.173215826129905,
+            "blocks": 11
+          },
+          {
+            "seed": "MEDIUM-261202-2191",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 28,
+            "branching": 3.892857142857143,
+            "score": 31.436015741354385,
+            "blocks": 12
+          },
+          {
+            "seed": "MEDIUM-261202-649",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 27,
+            "branching": 3.3333333333333335,
+            "score": 30.173215826129905,
+            "blocks": 13
+          },
+          {
+            "seed": "MEDIUM-261202-2897",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 25,
+            "branching": 3.8,
+            "score": 28.39455160875069,
+            "blocks": 11
+          },
+          {
+            "seed": "MEDIUM-261202-3221",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 24,
+            "branching": 4.416666666666667,
+            "score": 27.656107968460947,
+            "blocks": 11
+          },
+          {
+            "seed": "MEDIUM-261202-3304",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 22,
+            "branching": 4.045454545454546,
+            "score": 25.502476371569212,
+            "blocks": 9
+          },
+          {
+            "seed": "MEDIUM-261202-3159",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 87,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 20,
+            "branching": 4.35,
+            "score": 23.629308337270675,
+            "blocks": 12
+          }
+        ]
+      }
+    }
+  ]
+}

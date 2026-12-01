@@ -14,6 +14,22 @@ function exit(cell = [3, 0, 0], axis = 0, direction = 1) {
   return { cell, axis, direction };
 }
 
+test('state map counts real layers and marks where the shortest route meets', () => {
+  const board = { pieces: [block(TARGET_ID, [0, 0, 0])], exit: exit([3, 1, 0]) };
+  const result = solvePuzzle(board, { collectTrace: true });
+  const { fromStart, fromExit, meeting } = result.search;
+  const layers = [...fromStart.filter(Boolean), ...fromExit.filter(Boolean)];
+  assert.equal(fromStart[0].found, 1);
+  assert.equal(fromExit[1].found, 4);
+  assert.equal(meeting.fromStart + meeting.fromExit, result.moveCount);
+  assert.equal(layers.reduce((sum, layer) => sum + layer.expanded, 0), result.nodesExpanded);
+  assert.ok(layers.every(layer => layer.expanded + layer.pruned <= layer.found));
+  const limited = solvePuzzle(board, { collectTrace: true, maxNodes: 0 });
+  assert.equal(limited.status, 'budget');
+  assert.equal(limited.nodesExpanded, 0);
+  assert.equal(limited.search.meeting, null);
+});
+
 function replay(board, result) {
   for (const { id, axis, distance, from, to } of result.path) {
     assert.equal(cellIndex(board.pieces.find(piece => piece.id === id).position), from);
