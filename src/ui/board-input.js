@@ -7,7 +7,7 @@ const DRAG_THRESHOLD = 7;
 const unrestricted = axes.map(() => ({ negative: 1, positive: 1 }));
 
 export class BoardInput {
-  constructor(view, { previewOnly, onSelect, onSlide, onBlocked, onInvalid }) {
+  constructor(view, { previewOnly, onSelect, onSlide, onBlocked, onInvalid, canSlide = () => true }) {
     this.view = view;
     this.scene = view.scene;
     this.previewOnly = previewOnly;
@@ -15,6 +15,7 @@ export class BoardInput {
     this.onSlide = onSlide;
     this.onBlocked = onBlocked;
     this.onInvalid = onInvalid;
+    this.canSlide = canSlide;
     this.orbitMode = previewOnly;
     this.plane = 'Auto';
     this.drag = null;
@@ -51,6 +52,7 @@ export class BoardInput {
     this.scene.finishOpening();
     const { pointerId: pointer, clientX: x, clientY: y } = event;
     const orbitGesture = event.ctrlKey || event.metaKey || event.button === 2 || this.orbitMode || this.scene.peek;
+    if (!orbitGesture && !this.canSlide()) return;
     const id = orbitGesture ? null : this.scene.pick(x, y);
     this.scene.canvas.focus({ preventScroll: true });
     this.scene.canvas.setPointerCapture(pointer);
@@ -149,7 +151,7 @@ export class BoardInput {
     if (this.scene.canvas.hasPointerCapture(drag.pointer)) this.scene.canvas.releasePointerCapture(drag.pointer);
     this.view.playfield.dataset.drag = '';
     if (drag.type !== 'block') return;
-    if (commit && drag.steps) {
+    if (commit && drag.steps && this.canSlide()) {
       this.onSlide(drag.piece.id, drag.axis, drag.steps);
     } else {
       this.scene.updateBoard(this.view.board);
@@ -171,7 +173,7 @@ export class BoardInput {
       return;
     }
     const axis = axes.indexOf(event.key.toUpperCase());
-    if (!this.previewOnly && !this.scene.peek && selected && axis >= 0) {
+    if (!this.previewOnly && !this.scene.peek && selected && axis >= 0 && this.canSlide()) {
       event.preventDefault();
       this.onSlide(selected, axis, event.shiftKey ? -1 : 1);
     }

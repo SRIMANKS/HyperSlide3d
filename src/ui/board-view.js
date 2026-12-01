@@ -48,7 +48,7 @@ function boardMarkup(previewOnly, overlay) {
 }
 
 export class BoardView {
-  constructor(root, { previewOnly = false, overlay = '', onSelect, onSlide, onInvalid } = {}) {
+  constructor(root, { previewOnly = false, overlay = '', onSelect, onSlide, onInvalid, canSlide } = {}) {
     root.innerHTML = boardMarkup(previewOnly, overlay);
     this.playfield = root.querySelector('.playfield');
     this.status = root.querySelector('.board-status');
@@ -79,7 +79,7 @@ export class BoardView {
     }
 
     this.input = new BoardInput(this, {
-      previewOnly, onSelect, onSlide, onInvalid, onBlocked: message => this.flash(message),
+      previewOnly, onSelect, onSlide, onInvalid, canSlide, onBlocked: message => this.flash(message),
     });
     this.locate?.addEventListener('click', () => {
       this.cancelDrag();

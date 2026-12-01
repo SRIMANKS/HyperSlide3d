@@ -59,6 +59,8 @@ Space Grotesk sets headings and numeric board readouts. Inter handles settings, 
 
 Play gives the board the wider column. Settings pairs the same live board with ruled groups of controls. Lab and Levels use the same header, button shapes, and board surface. On narrow screens, the playfield and settings preview run above their controls.
 
+Battle keeps match wins and round results beside the playfield. The two move counts and clock sit above the board so players can see them in portrait layouts. The shared board shows the start countdown and round result in a single centered overlay.
+
 ## Elevation & Depth
 
 A single key light casts shadows between blocks and onto the floor within the 3D scene. A neutral fill follows the view and lifts shaded faces on dark board backgrounds. The 2D controls use flat surfaces and share the board’s stage framing. An overlay can use a small neutral shadow where it sits above the playfield. [Three.js shadow mapping manual](https://threejs.org/manual/pages/shadows.html)

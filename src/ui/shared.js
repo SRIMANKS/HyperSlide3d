@@ -3,6 +3,7 @@ import '../preferences.js';
 
 const navigation = [
   ['game', '/', 'Play'],
+  ['battle', '/battle/', 'Battle'],
   ['levels', '/levels/', 'Levels'],
   ['lab', '/lab/', 'Lab'],
   ['settings', '/settings/', 'Settings'],

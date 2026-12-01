@@ -1,0 +1,50 @@
+{
+  "format": "blox-level-archive",
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "id": "search-20plus-202611302000",
+      "savedAt": "2026-11-30T20:10:29.492Z",
+      "batch": {
+        "complete": true,
+        "elapsedMs": 600004.239209,
+        "durationMs": 600000,
+        "generated": 20658,
+        "attempted": 20657,
+        "solved": 20642,
+        "eligible": 0,
+        "rejected": {
+          "depth": 15567,
+          "trivial": 4364,
+          "empty-fluff": 711,
+          "timeout": 15,
+          "deadline": 1
+        },
+        "preflightIssues": {},
+        "lengths": {
+          "4": 1006,
+          "5": 4224,
+          "6": 5906,
+          "7": 4699,
+          "8": 2708,
+          "9": 1251,
+          "10": 537,
+          "11": 212,
+          "12": 64,
+          "13": 26,
+          "14": 8,
+          "15": 1
+        },
+        "averageGenerationMs": 3.8035657047148703,
+        "averageSolveMs": 25.217553396814417,
+        "maxSolveMs": 8000,
+        "maxNodes": 100000,
+        "depthRange": {
+          "min": 20,
+          "max": 1000
+        },
+        "top": []
+      }
+    }
+  ]
+}
