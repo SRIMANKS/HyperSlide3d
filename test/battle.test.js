@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { DIFFICULTIES, ROUND_COUNT, battleLevel } from '../src/battle/catalog.js';
 import { BattleMatch, matchTotals } from '../src/battle/match.js';
 import { buildPuzzle } from '../src/puzzle/index.js';
+import { availableSlides } from '../src/puzzle/rules.js';
 import { solvePuzzle } from '../src/puzzle/solver/index.js';
 
 function pairedMatch() {
@@ -68,11 +69,28 @@ test('both peers share four rounds and a 2–2 match uses the total points', () 
   assert.equal(scores[0], 200);
   assert.ok(scores[1] < scores[0]);
   assert.equal(winner, 0);
+
+  const previousRounds = host.rounds;
+  guest.requestRematch();
+  deliver();
+  assert.equal(host.phase, 'complete');
+  assert.deepEqual(host.rematchVotes, [false, true]);
+  host.requestRematch();
+  deliver();
+  for (const match of [host, guest]) {
+    assert.equal(match.series, 1);
+    assert.equal(match.round, 0);
+    assert.equal(match.phase, 'round');
+    assert.deepEqual(match.results, []);
+    assert.deepEqual(match.rematchVotes, [false, false]);
+    assert.ok(match.rounds.every(id => !previousRounds.includes(id)));
+  }
+  assert.deepEqual(guest.board, host.board);
 });
 
 test('a timed out round draws with zero points and duplicate or early slides do not count', () => {
   const { host, guest, deliver } = pairedMatch();
-  const move = solvePuzzle(guest.board).path[0];
+  const [move] = availableSlides(guest.board);
   const message = { type: 'move', round: 0, n: 1, ...move };
   guest.link.send(message);
   deliver();

@@ -33,9 +33,12 @@ export class BattleMatch {
     this.onChange = onChange;
     this.onDisconnect = onDisconnect;
     this.round = -1;
+    this.series = 0;
     this.phase = 'connecting';
     this.results = [];
     this.moves = [0, 0];
+    this.rematchVotes = [false, false];
+    this.oneWayMs = 0;
     this.finishedMove = false;
     this.disconnected = false;
   }
@@ -61,8 +64,9 @@ export class BattleMatch {
   }
 
   interrupt(message) {
-    if (this.disconnected || this.phase === 'complete') return;
+    if (this.disconnected) return;
     this.disconnected = true;
+    this.disconnectMessage = message;
     this.stop();
     this.onDisconnect(message);
   }
@@ -83,6 +87,34 @@ export class BattleMatch {
     this.prepare(round);
     this.watchPeer();
     this.link.send({ type: 'prepare', round, difficulty: this.difficulty, rounds: this.rounds });
+  }
+
+  requestRematch() {
+    if (this.phase !== 'complete' || this.disconnected || this.rematchVotes[this.player]) return;
+    if (this.host) this.registerRematch(0);
+    else {
+      this.rematchVotes[1] = true;
+      this.link.send({ type: 'rematch' });
+      this.onChange();
+    }
+  }
+
+  registerRematch(player) {
+    if (this.rematchVotes[player]) return;
+    this.rematchVotes[player] = true;
+    this.link.send({ type: 'rematch-state', ready: [...this.rematchVotes] });
+    if (this.rematchVotes.every(Boolean)) {
+      this.rounds = chooseRounds(this.difficulty, this.rounds);
+      this.resetForRematch();
+      this.nextRound();
+    } else this.onChange();
+  }
+
+  resetForRematch() {
+    this.series += 1;
+    this.round = -1;
+    this.results = [];
+    this.rematchVotes = [false, false];
   }
 
   startRound(delay) {
@@ -128,7 +160,7 @@ export class BattleMatch {
     const result = { winner, points, moves: [...this.moves] };
     this.link.send({ type: 'result', round: this.round, ...result });
     this.applyResult(result);
-    if (this.phase !== 'complete') this.setTimer(() => this.nextRound(), BREAK_MS);
+    if (this.phase !== 'complete') this.setTimer(() => this.nextRound(), this.nextRoundTime - performance.now());
   }
 
   applyResult({ winner, points, moves }) {
@@ -136,6 +168,7 @@ export class BattleMatch {
     this.moves = [...moves];
     this.results.push({ winner, points, moves: [...moves] });
     this.phase = this.results.length === ROUND_COUNT ? 'complete' : 'result';
+    this.nextRoundTime = this.phase === 'result' ? performance.now() + Math.max(0, BREAK_MS - this.oneWayMs) : null;
     this.onChange();
   }
 
@@ -146,6 +179,10 @@ export class BattleMatch {
   }
 
   receiveAsHost(message) {
+    if (message.type === 'rematch' && this.phase === 'complete') {
+      this.registerRematch(1);
+      return;
+    }
     if (message.type === 'hello' && this.phase === 'connecting') {
       this.rounds = chooseRounds(this.difficulty);
       this.nextRound();
@@ -169,11 +206,22 @@ export class BattleMatch {
   }
 
   receiveAsGuest(message) {
+    if (message.type === 'rematch-state' && this.phase === 'complete') {
+      const { ready } = message;
+      if (Array.isArray(ready) && ready.length === 2 && ready.every(vote => typeof vote === 'boolean')) {
+        this.rematchVotes = [ready[0], ready[1] || this.rematchVotes[1]];
+        this.onChange();
+      }
+      return;
+    }
     if (message.type === 'prepare') {
-      if (!['connecting', 'result'].includes(this.phase) || message.round !== this.round + 1
+      const rematch = this.phase === 'complete' && this.rematchVotes.every(Boolean);
+      const nextRound = rematch ? 0 : this.round + 1;
+      if ((!rematch && !['connecting', 'result'].includes(this.phase)) || message.round !== nextRound
         || message.round >= ROUND_COUNT || !validRounds(message.difficulty, message.rounds)
         || (this.difficulty && this.difficulty !== message.difficulty)
-        || (this.rounds && this.rounds.some((id, index) => id !== message.rounds[index]))) return;
+        || (!rematch && this.rounds && this.rounds.some((id, index) => id !== message.rounds[index]))) return;
+      if (rematch) this.resetForRematch();
       this.difficulty = message.difficulty;
       this.rounds = message.rounds;
       this.prepare(message.round);
@@ -184,8 +232,8 @@ export class BattleMatch {
     }
     if (message.round !== this.round) return;
     if (message.type === 'start' && this.phase === 'preparing') {
-      const oneWay = (performance.now() - this.readyTime) / 2;
-      this.startRound(Math.max(500, COUNTDOWN_MS - oneWay));
+      this.oneWayMs = (performance.now() - this.readyTime) / 2;
+      this.startRound(Math.max(500, COUNTDOWN_MS - this.oneWayMs));
       return;
     }
     if (this.phase !== 'round' || !validCounts(message.moves)) return;

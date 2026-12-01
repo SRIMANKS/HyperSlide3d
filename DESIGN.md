@@ -59,7 +59,7 @@ Space Grotesk sets headings and numeric board readouts. Inter handles settings, 
 
 Play gives the board the wider column. Settings pairs the same live board with ruled groups of controls. Lab and Levels use the same header, button shapes, and board surface. On narrow screens, the playfield and settings preview run above their controls.
 
-Battle keeps match wins and round results beside the playfield. The two move counts and clock sit above the board so players can see them in portrait layouts. The shared board shows the start countdown and round result in a single centered overlay.
+Battle keeps match wins and round results beside the playfield. The move counts and clock sit above the board in portrait layouts. The 3–2–1–Go cue and round result use a single centered plate. Short entrance animations introduce each board and acknowledge the result. Reduced motion switches cues immediately and leaves the timing unchanged.
 
 ## Elevation & Depth
 

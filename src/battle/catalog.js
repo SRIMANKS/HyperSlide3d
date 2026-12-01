@@ -18,8 +18,10 @@ export const DIFFICULTIES = {
   },
 };
 
-export function chooseRounds(difficulty) {
-  return shuffled(DIFFICULTIES[difficulty].levels.map(([id]) => id), Math.random).slice(0, ROUND_COUNT);
+export function chooseRounds(difficulty, previousRounds = []) {
+  const ids = DIFFICULTIES[difficulty].levels.map(([id]) => id);
+  const fresh = ids.filter(id => !previousRounds.includes(id));
+  return shuffled(fresh.length >= ROUND_COUNT ? fresh : ids, Math.random).slice(0, ROUND_COUNT);
 }
 
 export function validRounds(difficulty, rounds) {

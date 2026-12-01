@@ -6,16 +6,18 @@ import { DIFFICULTIES, ROUND_COUNT, battleLevel } from './battle/catalog.js';
 import { connectBattle, newRoomCode, normalizeRoomCode } from './battle/link.js';
 import { BattleMatch, matchTotals } from './battle/match.js';
 import { buildPuzzle } from './puzzle/index.js';
-import { slideLimit, TARGET_ID } from './puzzle/rules.js';
+import { hasEscaped, slideLimit, TARGET_ID } from './puzzle/rules.js';
+import { subscribePreferences } from './preferences.js';
 import { axes } from './ui/axes.js';
 import { BoardView } from './ui/board-view.js';
 import { pieceLabel } from './ui/piece-label.js';
+import { playPuzzleSound } from './ui/puzzle-audio.js';
 import { header } from './ui/shared.js';
 
-const labels = Object.entries(DIFFICULTIES).map(([id, { label, range }]) => `
+const labels = Object.entries(DIFFICULTIES).map(([id, { label, range, seconds }]) => `
   <label class="battle-tier">
     <input type="radio" name="difficulty" value="${id}" ${id === 'easy' ? 'checked' : ''}>
-    <strong>${label}</strong><span>${range}</span>
+    <strong>${label}</strong><span>${range}</span><span>${seconds / 60} min</span>
   </label>
 `).join('');
 const playerRows = ['You', 'Opponent'].map((name, index) => `
@@ -31,9 +33,10 @@ document.querySelector('#app').innerHTML = `
     <div class="battle-sidebar">
       <div class="intro battle-intro">
         <h1>Battle</h1>
-        <p>Two players race through four identical puzzles. Most round wins takes the match. Total points break a tie.</p>
+        <p>Race an opponent through four puzzles. Round wins decide the match, and points break ties.</p>
       </div>
       <section id="battle-lobby" aria-label="Battle lobby">
+        <div id="battle-lobby-options">
         <fieldset id="battle-difficulty" class="battle-difficulty">
           <legend>Difficulty</legend>
           <div>${labels}</div>
@@ -45,12 +48,14 @@ document.querySelector('#app').innerHTML = `
           <form id="battle-join" class="battle-join">
             <label for="battle-code">Room code</label>
             <div class="seed-row">
-              <input id="battle-code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+              <input id="battle-code" type="text" maxlength="9" placeholder="8-character code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
               <button class="button" type="submit">Join room</button>
             </div>
           </form>
         </section>
+        </div>
         <div class="battle-waiting" id="battle-waiting" hidden>
+          <h2 id="battle-waiting-title"></h2>
           <div class="battle-invite" id="battle-invite" hidden>
             <span>Room code</span><strong id="battle-created-code"></strong>
             <button class="button" id="battle-copy" type="button">Copy invite link</button>
@@ -85,6 +90,10 @@ document.querySelector('#app').innerHTML = `
             </div>`).join('')}
           </div>
         </details>
+        <div class="battle-rematch" id="battle-rematch" hidden>
+          <button class="button primary" id="battle-rematch-button" type="button">Rematch</button>
+          <p id="battle-rematch-status" role="status"></p>
+        </div>
         <div class="battle-actions">
           <button class="button" id="battle-locate" type="button">Locate target</button>
           <button class="button" id="battle-leave" type="button">Leave match</button>
@@ -94,8 +103,12 @@ document.querySelector('#app').innerHTML = `
     <div class="battle-stage">
       <div class="battle-race" id="battle-race" hidden>
         <div><span>Your moves</span><strong id="battle-moves-0">0</strong></div>
-        <output class="battle-clock" id="battle-clock" aria-label="Round time remaining" role="timer">—</output>
+        <div class="battle-clock">
+          <span id="battle-clock-label">Time left</span>
+          <output id="battle-clock" aria-labelledby="battle-clock-label" role="timer">—</output>
+        </div>
         <div><span>Opponent moves</span><strong id="battle-moves-1">0</strong></div>
+        <div class="battle-time-track" aria-hidden="true"><i id="battle-time-fill"></i></div>
       </div>
       <div id="battle-board" class="board-slot"></div>
     </div>
@@ -103,13 +116,23 @@ document.querySelector('#app').innerHTML = `
 `;
 
 const byId = id => document.getElementById(id);
+function setText(element, value) {
+  const text = String(value);
+  if (element.textContent !== text) element.textContent = text;
+}
+
 const lobby = byId('battle-lobby');
 const lobbyStatus = byId('battle-lobby-status');
 const matchStatus = byId('battle-match-status');
+const race = byId('battle-race');
+const clockReadout = byId('battle-clock');
+const clockLabel = byId('battle-clock-label');
+const timeFill = byId('battle-time-fill');
 const codeInput = byId('battle-code');
 const matchSection = byId('battle-match');
 const difficultyInput = byId('battle-difficulty');
 const leave = byId('battle-leave');
+const rematchButton = byId('battle-rematch-button');
 const pieceInput = byId('battle-piece');
 const axisControls = byId('battle-axes');
 const moveButtons = [...axisControls.querySelectorAll('button')];
@@ -117,16 +140,21 @@ const resultRows = [...document.querySelectorAll('.battle-rounds tbody tr')];
 let session;
 let match;
 let clock;
-let round = -1;
+let roundKey;
 let activeBoard;
 let selected = null;
 let displayedCanSlide = false;
+let nextImpact;
+let sound;
+
+subscribePreferences(preferences => { sound = preferences.sound; });
 
 const view = new BoardView(byId('battle-board'), {
   overlay: '<div class="battle-countdown" id="battle-countdown" aria-hidden="true" hidden></div>',
   canSlide: () => match?.canSlide() ?? false,
   onSelect: selectPiece,
   onSlide: slide,
+  onInvalid: piece => { if (sound) playPuzzleSound('blocked', piece); },
 });
 const countdown = byId('battle-countdown');
 
@@ -134,8 +162,8 @@ function difficulty() {
   return difficultyInput.querySelector(':checked').value;
 }
 
-function showPreview() {
-  view.setBoard(buildPuzzle(battleLevel(difficulty())));
+function showPreview(options) {
+  view.setBoard(buildPuzzle(battleLevel(difficulty())), options);
 }
 
 function inviteLink(code) {
@@ -144,30 +172,33 @@ function inviteLink(code) {
   return url.href;
 }
 
-function waiting(on, code = '') {
-  difficultyInput.disabled = on;
-  byId('battle-quick').disabled = on;
-  byId('battle-create').disabled = on;
-  for (const element of byId('battle-join').elements) element.disabled = on;
-  byId('battle-waiting').hidden = !on;
+function showRoomCode(code = '') {
   byId('battle-invite').hidden = !code;
   byId('battle-created-code').textContent = code;
 }
 
-function resetLobby(message = '') {
+function stopClock() {
+  clearInterval(clock);
+  clock = null;
+}
+
+function resetLobby(message = '', focus = byId('battle-quick')) {
   const previous = session;
   session = null;
   match?.stop();
   match = null;
   previous?.abort();
-  clearInterval(clock);
-  countdown.hidden = true;
-  byId('battle-race').hidden = true;
+  stopClock();
+  showCue('');
+  race.hidden = true;
   matchSection.hidden = true;
   lobby.hidden = false;
-  waiting(false);
+  byId('battle-lobby-options').hidden = false;
+  byId('battle-waiting').hidden = true;
+  showRoomCode();
   lobbyStatus.textContent = message;
   showPreview();
+  focus.focus({ preventScroll: true });
 }
 
 async function connect(mode, code = '') {
@@ -175,7 +206,10 @@ async function connect(mode, code = '') {
   const chosen = difficulty();
   const connection = new AbortController();
   session = connection;
-  waiting(true, mode === 'create' ? code : '');
+  byId('battle-lobby-options').hidden = true;
+  byId('battle-waiting-title').textContent = mode === 'quick' ? 'Quick match' : 'Private room';
+  byId('battle-waiting').hidden = false;
+  byId('battle-cancel').focus({ preventScroll: true });
   lobbyStatus.textContent = mode === 'quick' ? `Finding a ${DIFFICULTIES[chosen].label.toLowerCase()} match…`
     : mode === 'create' ? 'Creating room…' : 'Joining room…';
   let link;
@@ -183,6 +217,7 @@ async function connect(mode, code = '') {
     link = await connectBattle({
       mode, code, difficulty: chosen, signal: connection.signal,
       onWaiting: () => {
+        if (mode === 'create') showRoomCode(code);
         lobbyStatus.textContent = mode === 'create' ? 'Share the code or invite link with your opponent.' : 'Waiting for an opponent…';
       },
     });
@@ -191,7 +226,7 @@ async function connect(mode, code = '') {
     const message = mode === 'join' && error.type === 'peer-unavailable' ? 'Room unavailable. Check the code or ask for a new invite.'
       : mode === 'create' && error.type === 'unavailable-id' ? 'That room code was taken. Create another room.'
       : 'Could not connect. Try again.';
-    resetLobby(message);
+    resetLobby(message, mode === 'join' ? codeInput : mode === 'create' ? byId('battle-create') : undefined);
     return;
   }
   if (session !== connection) {
@@ -200,23 +235,16 @@ async function connect(mode, code = '') {
   }
   lobby.hidden = true;
   matchSection.hidden = false;
-  byId('battle-race').hidden = false;
-  round = -1;
+  race.hidden = false;
+  roundKey = null;
   activeBoard = null;
   displayedCanSlide = false;
   match = new BattleMatch(link, {
     difficulty: mode === 'join' ? null : chosen,
     onChange: renderMatch,
-    onDisconnect(message) {
-      clearInterval(clock);
-      matchStatus.textContent = message;
-      leave.textContent = 'Back to lobby';
-      view.cancelDrag();
-      updateClock();
-    },
+    onDisconnect: renderMatch,
   });
   renderMatch();
-  clock = setInterval(updateClock, 100);
   match.start();
   byId('battle-round-title').focus({ preventScroll: true });
   if (matchMedia('(max-width: 740px)').matches) byId('battle-race').scrollIntoView({ block: 'start' });
@@ -227,19 +255,63 @@ function formatClock(ms) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+function showCue(kind, title = '', detail = '') {
+  const key = JSON.stringify([kind, title, detail]);
+  if (countdown.dataset.key === key) return;
+  countdown.dataset.key = key;
+  countdown.dataset.cue = kind;
+  countdown.hidden = !kind;
+  if (!kind) {
+    countdown.replaceChildren();
+    return;
+  }
+  const panel = document.createElement('div');
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  panel.append(heading);
+  if (detail) {
+    const line = document.createElement('span');
+    line.textContent = detail;
+    panel.append(line);
+  }
+  countdown.replaceChildren(panel);
+}
+
+function renderCue(now) {
+  const { phase, player, results, disconnected } = match;
+  const result = results.at(-1);
+  if (phase === 'complete') {
+    const { wins, scores, winner } = matchTotals(results);
+    const title = winner == null ? 'Match drawn' : winner === player ? 'Match won' : 'Match lost';
+    const kind = winner == null ? 'neutral' : winner === player ? 'win' : 'loss';
+    const tiebreak = wins[0] === wins[1] ? `, ${scores[player]}–${scores[1 - player]} points` : '';
+    showCue(kind, title, `${wins[player]}–${wins[1 - player]} rounds${tiebreak}`);
+  } else if (disconnected) showCue('neutral', 'Connection lost', 'Return to the lobby to start a new match.');
+  else if (phase === 'result') {
+    const { winner, moves, points } = result;
+    if (winner == null) showCue('neutral', 'Round drawn', 'Time expired');
+    else showCue(winner === player ? 'win' : 'loss', winner === player ? 'Round won' : 'Round lost',
+      `${moves[winner]} moves, ${points} points`);
+  } else if (phase === 'round' && now < match.startTime) {
+    showCue('number', String(Math.ceil((match.startTime - now) / 1_000)));
+  } else if (phase === 'round' && now < match.startTime + 650) showCue('go', 'Go');
+  else showCue('');
+}
+
 function updateClock() {
-  const inRound = match?.phase === 'round' && !match.disconnected;
+  if (!match) return;
+  const { phase, disconnected } = match;
+  const inRound = phase === 'round' && !disconnected;
+  const betweenRounds = phase === 'result' && !disconnected;
   const time = performance.now();
-  const waitingToStart = inRound && time < match.startTime;
-  const result = match?.phase === 'complete' || match?.phase === 'result';
-  const overlayText = waitingToStart ? String(Math.ceil((match.startTime - time) / 1_000))
-    : (result || match?.disconnected) ? matchStatus.textContent.split('. ')[0] : '';
-  countdown.hidden = !overlayText;
-  countdown.classList.toggle('is-number', waitingToStart);
-  if (countdown.textContent !== overlayText) countdown.textContent = overlayText;
-  const clock = byId('battle-clock');
-  const clockText = inRound ? formatClock(match.deadline - Math.max(time, match.startTime)) : '—';
-  if (clock.textContent !== clockText) clock.textContent = clockText;
+  const remaining = inRound ? Math.max(0, match.deadline - Math.max(time, match.startTime)) : 0;
+  const label = betweenRounds ? 'Next round' : 'Time left';
+  const text = betweenRounds ? formatClock(match.nextRoundTime - time) : inRound ? formatClock(remaining) : '—';
+  setText(clockLabel, label);
+  setText(clockReadout, text);
+  race.toggleAttribute('data-low-time', inRound && remaining <= 15_000);
+  timeFill.style.setProperty('--time-left', inRound ? remaining / (match.level.seconds * 1_000) : 0);
+  renderCue(time);
   const canSlide = match?.canSlide() ?? false;
   if (displayedCanSlide !== canSlide) {
     displayedCanSlide = canSlide;
@@ -254,32 +326,37 @@ function playerName(index, me) {
 }
 
 function renderMatch() {
-  const { player, level, moves, results, phase } = match;
+  const { player, level, moves, results, phase, disconnected, rematchVotes } = match;
   const { wins, scores, winner } = matchTotals(results);
+  const currentRound = `${match.series}:${match.round}`;
   if (match.board && activeBoard !== match.board) {
     activeBoard = match.board;
-    if (round !== match.round) {
-      round = match.round;
-      view.setBoard(activeBoard);
+    if (roundKey !== currentRound) {
+      roundKey = currentRound;
+      view.setBoard(activeBoard, { animateEntrance: true });
       pieceInput.replaceChildren(new Option('Select a block', ''), ...activeBoard.pieces.map(piece =>
         new Option(pieceLabel(piece.id), piece.id)));
       selectPiece(null);
+      if (match.series > 0 && match.round === 0) byId('battle-round-title').focus({ preventScroll: true });
     } else {
-      view.updateBoard(activeBoard);
+      view.updateBoard(activeBoard, match.finishedMove ? null : nextImpact);
     }
   }
-  byId('battle-round-title').textContent = level
-    ? `${DIFFICULTIES[match.difficulty].label} · Round ${match.round + 1} of ${ROUND_COUNT}` : 'Connecting';
-  byId('battle-par').textContent = level ? `Par ${level.par}` : '';
+  setText(byId('battle-round-title'), level
+    ? `${DIFFICULTIES[match.difficulty].label} · Round ${match.round + 1} of ${ROUND_COUNT}` : 'Connecting');
+  setText(byId('battle-par'), level ? `Par ${level.par}` : '');
   for (const [index, seat] of [player, 1 - player].entries()) {
-    byId(`battle-wins-${index}`).textContent = wins[seat];
-    byId(`battle-score-${index}`).textContent = scores[seat];
-    byId(`battle-moves-${index}`).textContent = moves[seat];
+    setText(byId(`battle-wins-${index}`), wins[seat]);
+    setText(byId(`battle-score-${index}`), scores[seat]);
+    setText(byId(`battle-moves-${index}`), moves[seat]);
   }
   for (const [index, row] of resultRows.entries()) {
     const result = results[index];
-    row.cells[1].textContent = result ? playerName(result.winner, player) : index === match.round ? 'Current' : '—';
-    row.cells[2].textContent = result ? result.points : '—';
+    setText(row.cells[1], result ? playerName(result.winner, player) : index === match.round ? 'Current' : '—');
+    setText(row.cells[2], result?.points ?? '—');
+    const outcome = result ? (result.winner == null ? 'draw' : result.winner === player ? 'win' : 'loss')
+      : index === match.round ? 'current' : 'pending';
+    if (row.dataset.result !== outcome) row.dataset.result = outcome;
   }
   const result = results.at(-1);
   const wonMatch = winner === player ? 'You won' : 'Your opponent won';
@@ -289,14 +366,22 @@ function renderMatch() {
     preparing: 'Getting both boards ready…',
     round: match.finishedMove ? 'Checking your finish…'
       : match.canSlide() ? 'Go. Slide the target cube through the exit.' : 'Round starts in three seconds.',
-    result: result?.winner == null ? 'Time ran out. Next round shortly.'
-      : `${result.winner === player ? 'You won' : 'Your opponent won'} the round. Next round shortly.`,
+    result: result?.winner == null ? 'Time ran out. The round is a draw.'
+      : `${result.winner === player ? 'You won' : 'Your opponent won'} the round.`,
     complete: winner == null ? 'Match drawn.' : `${wonMatch} ${roundTied ? 'on points' : 'the match'}.`,
   };
-  if (matchStatus.textContent !== messages[phase]) matchStatus.textContent = messages[phase];
-  if (phase === 'complete') clearInterval(clock);
-  leave.textContent = phase === 'complete' ? 'Play again' : 'Leave match';
+  const message = disconnected && phase !== 'complete' ? match.disconnectMessage : messages[phase];
+  setText(matchStatus, message);
+  if (!disconnected && ['round', 'result'].includes(phase)) clock ??= setInterval(updateClock, 100);
+  else stopClock();
+  leave.textContent = phase === 'complete' || disconnected ? 'Back to lobby' : 'Leave match';
   byId('battle-locate').disabled = !level;
+  byId('battle-rematch').hidden = phase !== 'complete';
+  rematchButton.disabled = disconnected || rematchVotes[player];
+  rematchButton.textContent = rematchVotes[player] ? 'Rematch requested' : 'Rematch';
+  const rematchStatus = disconnected ? match.disconnectMessage : rematchVotes[1 - player] ? 'Your opponent wants a rematch.'
+    : rematchVotes[player] ? 'Waiting for your opponent to accept.' : '';
+  setText(byId('battle-rematch-status'), rematchStatus);
   updateClock();
   refreshAxes();
 }
@@ -318,18 +403,26 @@ function refreshAxes() {
 }
 
 function slide(id, axis, direction) {
-  if (!match?.slide(id, axis, direction)) view.updateBoard(activeBoard);
+  if (!activeBoard) return;
+  const piece = activeBoard.pieces.find(item => item.id === id);
+  const limit = slideLimit(activeBoard, id, axis, Math.sign(direction));
+  nextImpact = Math.abs(direction) === limit ? { id, axis, distance: direction } : null;
+  const moved = match?.slide(id, axis, direction);
+  nextImpact = null;
+  if (sound && piece) playPuzzleSound(moved ? hasEscaped(activeBoard) ? 'exit' : 'slide' : 'blocked', piece);
+  if (!moved) view.updateBoard(activeBoard);
 }
 
 for (const button of moveButtons) {
   button.addEventListener('click', () => slide(selected, Number(button.dataset.axis), Number(button.dataset.direction)));
 }
 pieceInput.addEventListener('change', () => selectPiece(pieceInput.value));
-difficultyInput.addEventListener('change', showPreview);
+difficultyInput.addEventListener('change', () => showPreview());
 byId('battle-quick').addEventListener('click', () => connect('quick'));
 byId('battle-create').addEventListener('click', () => connect('create', newRoomCode()));
 byId('battle-cancel').addEventListener('click', () => resetLobby('Matchmaking canceled.'));
 leave.addEventListener('click', () => resetLobby());
+rematchButton.addEventListener('click', () => match?.requestRematch());
 byId('battle-locate').addEventListener('click', () => selectPiece(TARGET_ID, true));
 byId('battle-copy').addEventListener('click', async () => {
   const code = byId('battle-created-code').textContent;
@@ -355,4 +448,4 @@ if (invite) {
   codeInput.value = invite;
   lobbyStatus.textContent = 'Join the room to accept this invitation.';
 }
-showPreview();
+showPreview({ animateEntrance: true });
