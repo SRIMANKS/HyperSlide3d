@@ -1,0 +1,219 @@
+{
+  "format": "blox-level-archive",
+  "schemaVersion": 1,
+  "runs": [
+    {
+      "id": "medium-75-20261202",
+      "savedAt": "2026-12-01T19:14:35.981Z",
+      "batch": {
+        "complete": true,
+        "durationMs": 220000,
+        "elapsedMs": 220029.123293,
+        "generated": 68396,
+        "attempted": 139,
+        "solved": 139,
+        "eligible": 43,
+        "rejected": {
+          "depth": 18244,
+          "state-limit": 20752,
+          "packing": 23836,
+          "no-deep-start": 5418,
+          "deadline": 5,
+          "duplicate": 3,
+          "actual-fill": 95
+        },
+        "preflightIssues": {},
+        "lengths": {
+          "20": 37,
+          "21": 39,
+          "22": 23,
+          "23": 8,
+          "24": 6,
+          "25": 5,
+          "26": 10,
+          "27": 4,
+          "28": 1,
+          "29": 2,
+          "30": 1,
+          "31": 1,
+          "34": 1,
+          "35": 1
+        },
+        "averageGenerationMs": 3.2015486958740276,
+        "averageSolveMs": 6.1761597769783485,
+        "maxSolveMs": 8000,
+        "maxNodes": 100000,
+        "version": 6,
+        "depthRange": {
+          "min": 20,
+          "max": 35
+        },
+        "targetFill": 75,
+        "occupiedCells": 48,
+        "searchRuns": 6,
+        "top": [
+          {
+            "seed": "M75-STANDARD-5286",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 34,
+            "branching": 3.2058823529411766,
+            "score": 37.10861274329208,
+            "blocks": 9
+          },
+          {
+            "seed": "M75-SLABS2-6633",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 16,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 29,
+            "branching": 3,
+            "score": 32,
+            "blocks": 6
+          },
+          {
+            "seed": "M75-SLABS2-613",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 16,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 29,
+            "branching": 2.8275862068965516,
+            "score": 31.9046523068338,
+            "blocks": 6
+          },
+          {
+            "seed": "M75-SLABS-13780",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 16,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 26,
+            "branching": 4.653846153846154,
+            "score": 29.748848940042908,
+            "blocks": 5
+          },
+          {
+            "seed": "M75-SLABS-11731",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 16,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 25,
+            "branching": 5.08,
+            "score": 28.906106985503293,
+            "blocks": 7
+          },
+          {
+            "seed": "M75-SLABS2-9995",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 16,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 24,
+            "branching": 4.666666666666667,
+            "score": 27.753750510793775,
+            "blocks": 5
+          },
+          {
+            "seed": "M75-STANDARD-2000",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 23,
+            "branching": 4.434782608695652,
+            "score": 26.66333349290761,
+            "blocks": 10
+          },
+          {
+            "seed": "M75-STANDARD-6104",
+            "version": 6,
+            "constraints": {
+              "minCells": 2,
+              "maxCells": 9,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "mixed",
+              "face": "Any"
+            },
+            "depth": 22,
+            "branching": 5.409090909090909,
+            "score": 26.020179600642244,
+            "blocks": 8
+          },
+          {
+            "seed": "M75-BARS-5632",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 12,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 21,
+            "branching": 5.333333333333333,
+            "score": 24.994447519083643,
+            "blocks": 7
+          },
+          {
+            "seed": "M75-BARS-2899",
+            "version": 6,
+            "constraints": {
+              "minCells": 3,
+              "maxCells": 12,
+              "fill": 75,
+              "scramble": 128,
+              "shape": "long",
+              "face": "Any"
+            },
+            "depth": 20,
+            "branching": 4.45,
+            "score": 23.669384344834345,
+            "blocks": 6
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -15,12 +15,15 @@ import { header } from './ui/shared.js';
 const number = new Intl.NumberFormat();
 const params = new URLSearchParams(location.search);
 const deep = params.get('v') !== String(SLICE_VERSION);
+const openingCollection = params.get('collection');
+const lowerFill = openingCollection === 'medium-75';
+if (lowerFill && !params.has('fill')) params.set('fill', '75');
 if (deep) params.set('v', String(DEEP_SLICE_VERSION));
 const { version, constraints } = readSpec(params);
-const openingCollection = params.get('collection');
-const search = openingCollection === 'medium' && deep ? { ...DEEP_SEARCH, depthRange: { min: 20, max: 35 } }
+const search = deep && (openingCollection === 'medium' || lowerFill) ? { ...DEEP_SEARCH, depthRange: { min: 20, max: 35 } }
   : deep ? DEEP_SEARCH : SLICE_SEARCH;
 const rangeLabel = search.depthRange.max == null ? `${search.depthRange.min}+` : `${search.depthRange.min}–${search.depthRange.max}`;
+const fillLabel = lowerFill ? ` at ${constraints.fill}% target fill` : '';
 const batchMinutes = search.durationMs / 60_000;
 const solveSeconds = search.maxSolveMs / 1_000;
 
@@ -34,7 +37,7 @@ document.querySelector('#app').innerHTML = `
       </div>
       <section class="batch-card" aria-labelledby="batch-heading">
         <div class="batch-heading">
-          <div><h2 id="batch-heading">Seed search</h2><p>Target ${rangeLabel} moves with up to ${solveSeconds}s per solve.</p></div>
+          <div><h2 id="batch-heading">Seed search</h2><p>Target ${rangeLabel} moves${fillLabel} with up to ${solveSeconds}s per solve.</p></div>
           <button class="button primary" type="button" id="start-batch">Run ${batchMinutes}-minute search</button>
           <button class="button" type="button" id="stop-batch" hidden>Stop search</button>
         </div>
@@ -140,17 +143,19 @@ function levelRecord(level) {
 
 function selectLevel(level) {
   selected = level;
+  const { board, stats } = previewPuzzle(level);
+  const fill = Math.round(100 * stats.occupiedCells / stats.totalCells);
   for (const button of rankItems.querySelectorAll('button')) {
     const active = button.dataset.level === writeSpec(level);
     button.setAttribute('aria-pressed', String(active));
   }
   byId('level-preview').hidden = false;
   byId('level-title').textContent = level.seed;
-  byId('level-detail').textContent = `Par ${level.depth} with ${level.blocks} movable blocks${levelRecord(level)}.`;
+  byId('level-detail').textContent = `Par ${level.depth} with ${level.blocks} movable blocks and ${fill}% fill${levelRecord(level)}.`;
   byId('play-level').href = writeSpec(level);
   byId('inspect-level').href = writeSpec(level, '/lab/');
   boardView ??= new BoardView(byId('rank-board'), { previewOnly: true });
-  boardView.setBoard(previewPuzzle(level).board);
+  boardView.setBoard(board);
 }
 
 function renderRanked() {

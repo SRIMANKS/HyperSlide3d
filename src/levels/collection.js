@@ -3,13 +3,15 @@ import { isSavedRun, makeSavedRun } from './archive-format.js';
 import curated from './curated.json' with { type: 'json' };
 import deepArchive from './deep-collection.json' with { type: 'json' };
 import mediumArchive from './medium-collection.json' with { type: 'json' };
+import medium75Archive from './medium-75-collection.json' with { type: 'json' };
 
 const prefix = `blox-ranked-run-v${SLICE_VERSION}:`;
 const legacyKey = `blox-levels-v${SLICE_VERSION}`;
 const builtIn = { id: 'built-in-clear', savedAt: null, batch: curated };
 const builtInDeep = { ...deepArchive.runs[0], savedAt: null, collection: 'hard', title: 'Hard collection (52–67 moves)' };
 const builtInMedium = { ...mediumArchive.runs[0], savedAt: null, collection: 'medium', title: 'Medium collection (20–35 moves)' };
-const builtIns = [builtIn, builtInDeep, builtInMedium];
+const builtInMedium75 = { ...medium75Archive.runs[0], savedAt: null, collection: 'medium-75', title: 'Medium at 75% fill (20–34 moves)' };
+const builtIns = [builtIn, builtInDeep, builtInMedium, builtInMedium75];
 const builtInIds = new Set(builtIns.map(run => run.id));
 const memory = new Map();
 
@@ -46,7 +48,7 @@ export function loadLevelRuns() {
 }
 
 export function loadLevelCollection() {
-  const runs = loadLevelRuns().filter(run => run.id !== builtInDeep.id && run.id !== builtInMedium.id);
+  const runs = loadLevelRuns().filter(run => run.id === builtIn.id || !builtInIds.has(run.id));
   return (runs.find(run => run.batch.top.length)?.batch ?? runs[0]?.batch)
     ?? { complete: false, top: [] };
 }
