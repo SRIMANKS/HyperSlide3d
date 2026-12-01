@@ -10,12 +10,18 @@ export const boardBackgrounds = {
   graphite: 'Graphite',
   black: 'Black',
   paper: 'Paper',
+  drafting: 'Drafting paper',
 };
 export const boardPatterns = {
   plain: 'Plain',
   dots: 'Dots',
   grid: 'Graph paper',
   ruled: 'Ruled',
+  compass: 'Drafting compass',
+};
+export const appearancePresets = {
+  standard: { name: 'Graphite', options: { palette: defaultPalette, boardBackground: 'graphite', boardPattern: 'dots' } },
+  blueprint: { name: 'Blueprint', options: { palette: 'blueprint', boardBackground: 'drafting', boardPattern: 'compass' } },
 };
 export const exitGlows = {
   amber: 'Warm yellow',
@@ -26,9 +32,8 @@ export const exitGlows = {
 };
 const glowColors = { amber: '#ffcf56', mint: '#7eeaba', ice: '#8dccff' };
 export const defaultPreferences = Object.freeze({
-  palette: defaultPalette,
-  boardBackground: 'graphite',
-  boardPattern: 'dots',
+  appearance: 'standard',
+  ...appearancePresets.standard.options,
   exitGlow: 'amber',
   glowColor: glowColors.amber,
   showGrid: true,
@@ -42,6 +47,7 @@ export const defaultPreferences = Object.freeze({
 function normalize(input) {
   const requestedPalette = input.palette ?? { blue: 'coast', teal: 'fern' }[input.accent];
   return Object.freeze({
+    appearance: Object.hasOwn(appearancePresets, input.appearance) ? input.appearance : defaultPreferences.appearance,
     palette: Object.hasOwn(palettes, requestedPalette) ? requestedPalette : defaultPalette,
     boardBackground: Object.hasOwn(boardBackgrounds, input.boardBackground)
       ? input.boardBackground : defaultPreferences.boardBackground,
@@ -82,6 +88,7 @@ export function boardAppearance(preferences, palette) {
   return {
     palette, showGrid: preferences.showGrid, xray: preferences.xray,
     dark: preferences.boardBackground !== 'paper', reducedMotion: root.hasAttribute('data-reduced-motion'),
+    blueprint: preferences.appearance === 'blueprint',
     exitGlow: resolveGlow(preferences),
   };
 }
@@ -107,6 +114,7 @@ export function savePreferences(patch) {
 function applyPreferences() {
   const root = document.documentElement;
   const palette = palettes[preferences.palette];
+  root.dataset.appearance = preferences.appearance;
   root.dataset.boardBackground = preferences.boardBackground;
   root.dataset.boardPattern = preferences.boardPattern;
   root.style.setProperty('--exit-glow', resolveGlow(preferences) ?? '#c6c6c6');

@@ -4,7 +4,7 @@ import './style.css';
 import './settings.css';
 import { assignPieceColors, palettes } from './palettes.js';
 import {
-  boardAppearance, boardBackgrounds, boardPatterns, defaultPreferences, exitGlows,
+  appearancePresets, boardAppearance, boardBackgrounds, boardPatterns, defaultPreferences, exitGlows,
   savePreferences, subscribePreferences,
 } from './preferences.js';
 import { generateSlicedLayout } from './puzzle/slices/generator.js';
@@ -40,6 +40,12 @@ document.querySelector('#app').innerHTML = `
     <form id="preferences" class="settings-form">
       <section class="settings-section" aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">Appearance</h2>
+        <div class="setting-row">
+          <div><label for="appearance-preset">Appearance preset</label><p id="preset-detail">Sets the frame, cube colors, and backdrop. Customize each below.</p></div>
+          <select id="appearance-preset" name="appearance" aria-describedby="preset-detail">
+            ${Object.entries(appearancePresets).map(([id, preset]) => `<option value="${id}">${preset.name}</option>`).join('')}
+          </select>
+        </div>
         <fieldset class="theme-field palette-field">
           <legend>Cube colors</legend>
           <div class="palette-choices">${paletteChoices}</div>
@@ -133,7 +139,10 @@ if (preview) preview.setBoard(previewBoard);
 form.addEventListener('submit', event => event.preventDefault());
 function updateField(field) {
   const value = field.type === 'checkbox' ? field.checked : field.value;
-  const saved = savePreferences({ [field.name]: value });
+  const patch = field.name === 'appearance'
+    ? { ...appearancePresets[value].options, appearance: value }
+    : { [field.name]: value };
+  const saved = savePreferences(patch);
   status.textContent = saved ? 'Settings saved.' : 'Settings applied for this page.';
 }
 form.addEventListener('change', ({ target }) => updateField(target));

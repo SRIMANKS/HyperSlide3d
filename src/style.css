@@ -40,6 +40,27 @@
   --panel-radius: 8px;
 }
 
+:root[data-appearance="blueprint"] {
+  --page: #1b1916;
+  --ink: #f4e1b7;
+  --muted: #cbbd9f;
+  --surface: #2a261e;
+  --surface-subtle: #302b22;
+  --line: #494033;
+  --field-border: #70614a;
+  --accent-strong: #e3c894;
+  --on-accent: #241d14;
+  --accent-hover: #f4deac;
+  --exit-color: #a38c68;
+}
+[data-appearance="blueprint"] body {
+  min-height: 100svh;
+  background: radial-gradient(ellipse 75% 760px at 91% 17%, #725a3838, transparent 80%);
+  background-repeat: no-repeat;
+}
+[data-appearance="blueprint"] .header { background: color-mix(in srgb, var(--page) 77%, transparent); }
+[data-appearance="blueprint"] .stats { color: var(--brand); }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 300px; }
@@ -219,7 +240,10 @@ h1, h2, p { margin: 0; }
   border: 1px solid var(--field-border);
   border-radius: var(--panel-radius);
 }
-.board-surface { background-color: var(--board-center); }
+.board-surface {
+  background-color: var(--board-center);
+  background-image: var(--board-wash, none);
+}
 :is([data-board-background="black"], [data-board-background="graphite"]) .board-surface {
   --board-mark: #ffffff24;
   --board-label: #d6dce0;
@@ -230,18 +254,35 @@ h1, h2, p { margin: 0; }
   --board-label: #454a4f;
   background-color: #efede6;
 }
+[data-board-background="drafting"] .board-surface {
+  --board-mark: #d9b87934;
+  --board-label: #eddbad;
+  --board-wash: radial-gradient(ellipse at 81% 31%, #70553348 0%, #3c302225 49%, #1616149c 100%);
+  background-color: #211e19;
+}
 [data-board-pattern="dots"] .board-surface {
-  background-image: radial-gradient(var(--board-mark) 1px, transparent 1px);
-  background-size: 19px 19px;
+  background-image: radial-gradient(var(--board-mark) 1px, transparent 1px), var(--board-wash, none);
+  background-size: 19px 19px, cover;
 }
 [data-board-pattern="grid"] .board-surface {
   background-image: linear-gradient(var(--board-mark) 1px, transparent 1px),
-    linear-gradient(90deg, var(--board-mark) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(90deg, var(--board-mark) 1px, transparent 1px),
+    var(--board-wash, none);
+  background-size: 28px 28px, 28px 28px, cover;
 }
 [data-board-pattern="ruled"] .board-surface {
-  background-image: linear-gradient(var(--board-mark) 1px, transparent 1px);
-  background-size: 100% 21px;
+  background-image: linear-gradient(var(--board-mark) 1px, transparent 1px), var(--board-wash, none);
+  background-size: 100% 21px, cover;
+}
+[data-board-pattern="compass"] .board-surface {
+  --draft-spoke: color-mix(in srgb, var(--board-mark) 65%, transparent);
+  background-image:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--board-mark) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(transparent calc(50% - 0.5px), var(--board-mark) 50%, transparent calc(50% + 0.5px)),
+    radial-gradient(circle closest-side, transparent 90%, var(--board-mark) 90.3%, transparent 90.7%,
+      transparent 95%, var(--board-mark) 95.3%, transparent 95.7%),
+    repeating-conic-gradient(from -0.12deg, var(--draft-spoke) 0deg 0.24deg, transparent 0.24deg 45deg),
+    var(--board-wash, none);
 }
 .canvas-area { position: absolute; inset: 0; }
 .canvas-area canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }

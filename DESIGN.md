@@ -42,11 +42,12 @@ Hyperslide3D is a 4 × 4 × 4 spatial puzzle. The screen pairs a working area fo
 
 Charcoal surfaces distinguish the page from controls. Ink and muted support reading at small sizes. A light grey marks current controls and actions. The warmer target piece is identifiable against cooler or less saturated neighbors. The independent exit glow marks a destination and defaults to warm yellow.
 
-Cube palettes change the piece materials and their swatches. The interface, cage, stage, and exit controls keep their own color roles. Each piece keeps its own shade as it moves, with a warm color reserved for the target. [Apple’s Color guidance](https://developer.apple.com/design/human-interface-guidelines/color) and [Dark Mode guidance](https://developer.apple.com/design/human-interface-guidelines/dark-mode)
+Cube palettes change the piece materials and their swatches. Appearance presets can also set the interface and board backdrop. Each piece keeps its own shade as it moves, with a warm color reserved for the target. [Apple’s Color guidance](https://developer.apple.com/design/human-interface-guidelines/color) and [Dark Mode guidance](https://developer.apple.com/design/human-interface-guidelines/dark-mode)
 
 - **Violet & Coral** uses ultramarine and lilac around a hot coral target.
 - **Citrus & Pine** follows the user’s ivory, citrus orange, sand, and pine reference.
 - **Prussian Ink** is the default. It adapts the contrast between deep indigo, saturated Prussian blue, and paper in Hokusai’s woodblock printing. A vermilion target supplies a distinct warm color. [The Met’s Great Wave analysis](https://www.metmuseum.org/it/essays/hokusai-great-wave)
+- **Blueprint** pairs slate blue, sea green, and lilac blocks with an orange target. The matching appearance preset uses gold interface details and a drafting compass on dark paper.
 - **Ochre & Olive** adapts the relationships among olive, ochre, and darker nested shapes in Albers’s color studies. A red target separates the moving goal from those earth tones. [MoMA’s Homage to the Square in Green Frame](https://www.moma.org/momaorg/shared/pdfs/docs/publication_pdf/3160/Paley_PREVIEW.pdf?1349376300=)
 - **Celadon & Iron** draws its cooler blue-green and grey from ceramic glazes, with iron red reserved for the target. [Smithsonian National Museum of Asian Art’s celadon collection](https://asia.si.edu/whats-on/blog/posts/acquisition-four-chinese-celadon-ceramics/)
 - **Cut Paper** puts matte blue, green, and magenta shapes against pale paper, inspired by Matisse’s gouache cut-outs. [MoMA’s cut-out exhibition](https://www.moma.org/interactives/exhibitions/2014/matisse/the-cut-outs.html)

@@ -372,7 +372,7 @@ export class PuzzleScene {
     this.updateView();
   }
 
-  setDisplay({ showGrid, reducedMotion, xray, palette, dark, exitGlow }) {
+  setDisplay({ showGrid, reducedMotion, xray, palette, dark, exitGlow, blueprint = false }) {
     this.showGrid = showGrid;
     this.reducedMotion = reducedMotion;
     if (reducedMotion) {
@@ -383,18 +383,22 @@ export class PuzzleScene {
     this.xray = xray;
     const recolor = palette !== this.palette;
     const backdropChanged = dark !== this.dark;
+    const guidesChanged = backdropChanged || blueprint !== this.blueprint;
     const replacePortal = backdropChanged || exitGlow !== this.exitGlow;
     this.palette = palette;
     this.dark = dark;
+    this.blueprint = blueprint;
     this.exitGlow = exitGlow;
     if (!exitGlow) this.clearBurst();
     if (backdropChanged) {
       this.viewFill.intensity = dark ? 0.85 : 0.10;
-      this.guideColor = dark ? '#dedede' : '#454545';
-      const gridColor = dark ? '#a0a0a0' : '#575757';
+      this.floorShadow.material.opacity = dark ? 0.34 : 0.29;
+    }
+    if (guidesChanged) {
+      this.guideColor = dark ? (blueprint ? '#e9ce98' : '#dedede') : '#454545';
+      const gridColor = dark ? (blueprint ? '#ad9368' : '#a0a0a0') : '#575757';
       this.cageOutline.material.color.set(gridColor);
       for (const { grid } of this.grids) grid.material.color.set(gridColor);
-      this.floorShadow.material.opacity = dark ? 0.34 : 0.29;
       this.snap?.traverse(object => object.material?.color.set(this.guideColor));
     }
     if (recolor && this.board) {
