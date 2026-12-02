@@ -2,6 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
 import './lab.css';
+import { bindLevelSearch, levelSearchMarkup } from './levels/lab-search.js';
 import { loadLevelCollection } from './levels/collection.js';
 import { PREFLIGHT_REASONS } from './puzzle/slices/preflight.js';
 import { REJECTION_LABELS } from './puzzle/chambers/policy.js';
@@ -122,6 +123,7 @@ document.querySelector('#app').innerHTML = `
 
       <p class="lab-result-note" id="layout-note" role="status"></p>
       ${solverMarkup}
+      ${levelSearchMarkup}
       <details class="lab-disclosure lab-board-details">
         <summary>Board details</summary>
       <section class="lab-metrics" aria-label="Generated layout stats">
@@ -238,7 +240,6 @@ function generatePreview(prepared) {
   if (fallbackBoard) playLink.removeAttribute('href');
   else playLink.href = writeSpec(spec);
   playLink.setAttribute('aria-disabled', String(fallbackBoard));
-  byId('lab-levels-link').href = sliced ? writeSpec(spec, '/levels/') : '/levels/';
   solver.setLayout(board, { mode: rankingMode, preflight, unavailable: fallbackBoard });
   window.history.replaceState(null, '', writeSpec(spec, '/lab/'));
   byId('preview-seed').textContent = `${spec.seed} (${board.exit.face} exit)`;
@@ -315,3 +316,5 @@ byId('lab-defaults').addEventListener('click', () => {
 controls.scramble.value = DEFAULT_CONSTRAINTS.scramble;
 applyValues(previewSpec);
 generatePreview();
+
+bindLevelSearch(() => readSpec(new URLSearchParams(new FormData(form))));

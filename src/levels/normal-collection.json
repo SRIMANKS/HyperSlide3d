@@ -1,0 +1,176 @@
+{
+  "easy": [
+    {
+      "seed": "EASY-00R",
+      "depth": 15,
+      "branching": 4.6,
+      "score": 18.728140240755362,
+      "blocks": 10
+    },
+    {
+      "seed": "EASY-013",
+      "depth": 15,
+      "branching": 4.466666666666667,
+      "score": 18.675992113514347,
+      "blocks": 9
+    },
+    {
+      "seed": "EASY-01E",
+      "depth": 15,
+      "branching": 4.4,
+      "score": 18.64943911091416,
+      "blocks": 13
+    },
+    {
+      "seed": "EASY-00C",
+      "depth": 15,
+      "branching": 3.2,
+      "score": 18.105583991837097,
+      "blocks": 10
+    },
+    {
+      "seed": "EASY-000",
+      "depth": 15,
+      "branching": 2.8,
+      "score": 17.888999127834335,
+      "blocks": 12
+    },
+    {
+      "seed": "EASY-004",
+      "depth": 15,
+      "branching": 2,
+      "score": 17.377443751081735,
+      "blocks": 11
+    },
+    {
+      "seed": "EASY-01A",
+      "depth": 12,
+      "branching": 4,
+      "score": 15.482892142331043,
+      "blocks": 14
+    },
+    {
+      "seed": "EASY-00I",
+      "depth": 10,
+      "branching": 4.1,
+      "score": 13.5257458706262,
+      "blocks": 11
+    }
+  ],
+  "medium": [
+    {
+      "seed": "MEDIUM-07G",
+      "depth": 20,
+      "branching": 3.35,
+      "score": 23.18152310144205,
+      "blocks": 10
+    },
+    {
+      "seed": "MEDIUM-039",
+      "depth": 20,
+      "branching": 3.3,
+      "score": 23.1565049897221,
+      "blocks": 10
+    },
+    {
+      "seed": "MEDIUM-014",
+      "depth": 20,
+      "branching": 3.15,
+      "score": 23.079667004689345,
+      "blocks": 9
+    },
+    {
+      "seed": "MEDIUM-03E",
+      "depth": 20,
+      "branching": 3.1,
+      "score": 23.053435864596082,
+      "blocks": 12
+    },
+    {
+      "seed": "MEDIUM-03R",
+      "depth": 20,
+      "branching": 3.05,
+      "score": 23.026882861995894,
+      "blocks": 12
+    },
+    {
+      "seed": "MEDIUM-06F",
+      "depth": 20,
+      "branching": 2.6,
+      "score": 22.771995359832424,
+      "blocks": 10
+    },
+    {
+      "seed": "MEDIUM-06R",
+      "depth": 20,
+      "branching": 2.6,
+      "score": 22.771995359832424,
+      "blocks": 11
+    },
+    {
+      "seed": "MEDIUM-03K",
+      "depth": 20,
+      "branching": 1,
+      "score": 21.5,
+      "blocks": 10
+    }
+  ],
+  "hard": [
+    {
+      "seed": "HARD-01J",
+      "depth": 30,
+      "branching": 4.266666666666667,
+      "score": 33.595335228852875,
+      "blocks": 12
+    },
+    {
+      "seed": "HARD-07O",
+      "depth": 30,
+      "branching": 3.9,
+      "score": 33.43917262384177,
+      "blocks": 13
+    },
+    {
+      "seed": "HARD-068",
+      "depth": 30,
+      "branching": 3.6666666666666665,
+      "score": 33.33358863200467,
+      "blocks": 11
+    },
+    {
+      "seed": "HARD-09A",
+      "depth": 30,
+      "branching": 3.466666666666667,
+      "score": 33.23879789227388,
+      "blocks": 11
+    },
+    {
+      "seed": "HARD-0J6",
+      "depth": 30,
+      "branching": 3.2,
+      "score": 33.10558399183709,
+      "blocks": 10
+    },
+    {
+      "seed": "HARD-0IN",
+      "depth": 30,
+      "branching": 2.933333333333333,
+      "score": 32.96362868062998,
+      "blocks": 9
+    },
+    {
+      "seed": "HARD-09H",
+      "depth": 30,
+      "branching": 2.433333333333333,
+      "score": 32.66941489736205,
+      "blocks": 9
+    },
+    {
+      "seed": "HARD-00F",
+      "depth": 30,
+      "branching": 2.2666666666666666,
+      "score": 32.561728872760035,
+      "blocks": 9
+    }
+  ]
+}

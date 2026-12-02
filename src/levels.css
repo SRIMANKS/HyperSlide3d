@@ -4,56 +4,15 @@
 }
 .levels-hero {
   display: grid;
-  grid-template-columns: minmax(250px, 0.75fr) minmax(0, 1.25fr);
   align-items: center;
   gap: clamp(24px, 5vw, 80px);
   margin-bottom: 38px;
 }
 .levels-hero .intro p { max-width: 360px; }
-.batch-card {
-  padding: 15px 0 13px;
-  border-block: 1px solid var(--line);
-}
-.batch-heading, .level-preview-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.batch-card h2, .rank-heading h2, .level-preview-heading h2 {
-  font: 700 25px / 1.1 var(--display);
-  letter-spacing: -0.045em;
-}
-.batch-heading p, .rank-heading p, .level-preview-heading p, .rank-empty {
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.batch-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
-}
-.batch-progress progress {
-  width: 100%;
-  height: 6px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 999px;
-  appearance: none;
-  background: var(--accent-tint);
-}
-.batch-progress progress::-webkit-progress-bar { background: var(--accent-tint); }
-.batch-progress progress::-webkit-progress-value { background: var(--accent-highlight); }
-.batch-progress progress::-moz-progress-bar { background: var(--accent-highlight); }
-.batch-time { white-space: nowrap; color: var(--muted); font: 650 13px var(--display); font-variant-numeric: tabular-nums; }
-.batch-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.batch-counts > div { display: grid; align-content: end; gap: 4px; }
-.batch-counts span { color: var(--muted); font-size: 12px; font-weight: 670; }
-.batch-counts strong { font: 700 24px / 1 var(--display); letter-spacing: -0.045em; }
-.batch-status { margin-top: 9px; min-height: 16px; color: var(--muted); font-size: 12px; }
+.level-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rank-heading h2, .level-preview-heading h2 { font: 700 25px / 1.1 var(--display); letter-spacing: -0.045em; }
+.rank-heading p, .level-preview-heading p, .rank-empty { margin-top: 5px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.level-preview-heading .difficulty-text { margin: 0 0 4px; color: var(--brand); }
 
 .ranked-levels { display: grid; grid-template-columns: minmax(230px, 335px) minmax(0, 1fr); gap: clamp(24px, 4vw, 60px); }
 .rank-heading { margin-bottom: 17px; }
@@ -72,6 +31,8 @@
   border-radius: var(--control-radius);
 }
 .rank-card[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); }
+.rank-card .rank-number { color: var(--brand); }
+.rank-card { transition: border-color 160ms ease, background-color 160ms ease; }
 .rank-card:hover { border-color: var(--accent-border); }
 .rank-number {
   flex: 0 0 34px;
@@ -114,9 +75,7 @@
 }
 
 @media (max-width: 410px) {
-  .batch-card { padding-inline: 12px; }
-  .batch-heading, .level-preview-heading { align-items: flex-start; flex-wrap: wrap; }
-  .batch-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .level-preview-heading { align-items: flex-start; flex-wrap: wrap; }
   .rank-card { padding: 8px; }
 }
 

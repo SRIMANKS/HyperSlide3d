@@ -52,13 +52,15 @@ Cube palettes change the piece materials and their swatches. Appearance presets 
 - **Celadon & Iron** draws its cooler blue-green and grey from ceramic glazes, with iron red reserved for the target. [Smithsonian National Museum of Asian Art’s celadon collection](https://asia.si.edu/whats-on/blog/posts/acquisition-four-chinese-celadon-ceramics/)
 - **Cut Paper** puts matte blue, green, and magenta shapes against pale paper, inspired by Matisse’s gouache cut-outs. [MoMA’s cut-out exhibition](https://www.moma.org/interactives/exhibitions/2014/matisse/the-cut-outs.html)
 
+Easy uses soft green, Medium uses amber, and Hard uses coral red on difficulty controls, primary actions, and active readouts. Very Hard appears in Levels with a muted rose accent. The vermilion target and the exit glow keep their own roles.
+
 ## Typography
 
 Space Grotesk sets headings and numeric board readouts. Inter handles settings, controls, and longer text. Use a plain headline and a brief instruction where the game needs one.
 
 ## Layout
 
-Play gives the board the wider column. Settings pairs the same live board with ruled groups of controls. Lab and Levels use the same header, button shapes, and board surface. On narrow screens, the playfield and settings preview run above their controls.
+Play opens on a split workbench. The left side holds the solo difficulty and Quick Play controls, while sliding pieces on the right demonstrate the exit lane. Battle and Levels occupy ruled rows below. The sculpture rests when reduced motion is enabled. Puzzle links open directly into the larger playfield. Settings pairs the same live board with ruled groups of controls. Lab and Levels use the same header, button shapes, and board surface. On narrow screens, the playfield and settings preview run above their controls.
 
 The Lab keeps seed strategy and board settings beside the preview. Solver results use a mirrored depth chart where cyan represents starting-board arrangements and gold represents exit patterns. The map distinguishes entries found from entries expanded and marks the two depths that meet on the solution.
 

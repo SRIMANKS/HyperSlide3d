@@ -2,6 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
 import './settings.css';
+import { battleAvatars, USERNAME_LENGTH } from './battle/profile.js';
 import { assignPieceColors, palettes } from './palettes.js';
 import {
   appearancePresets, boardAppearance, boardBackgrounds, boardPatterns, defaultPreferences, exitGlows,
@@ -38,6 +39,21 @@ document.querySelector('#app').innerHTML = `
       </figure>
     </div>
     <form id="preferences" class="settings-form">
+      <section class="settings-section" aria-labelledby="profile-heading">
+        <h2 id="profile-heading">Battle profile</h2>
+        <div class="setting-row">
+          <div><label for="battle-username">Username</label><p id="profile-detail">Shown in Quick Match and private rooms.</p></div>
+          <input type="text" id="battle-username" name="username" maxlength="${USERNAME_LENGTH}"
+            placeholder="Player" autocomplete="nickname" aria-describedby="profile-detail">
+        </div>
+        <div class="setting-row">
+          <label for="battle-avatar">Avatar</label>
+          <select id="battle-avatar" name="avatar" aria-describedby="profile-detail">
+            ${Object.entries(battleAvatars).map(([id, { icon, label }]) =>
+              `<option value="${id}">${icon} ${label}</option>`).join('')}
+          </select>
+        </div>
+      </section>
       <section class="settings-section" aria-labelledby="appearance-heading">
         <h2 id="appearance-heading">Appearance</h2>
         <div class="setting-row">
@@ -136,7 +152,10 @@ subscribePreferences((preferences, palette) => {
 });
 if (preview) preview.setBoard(previewBoard);
 
-form.addEventListener('submit', event => event.preventDefault());
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (document.activeElement?.name === 'username') document.activeElement.blur();
+});
 function updateField(field) {
   const value = field.type === 'checkbox' ? field.checked : field.value;
   const patch = field.name === 'appearance'

@@ -44,3 +44,15 @@ export function decodeArchive(text) {
   }
   return archive.runs;
 }
+
+export function downloadLevelArchive(records, filename) {
+  const file = new Blob([encodeArchive(records)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}

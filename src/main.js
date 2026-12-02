@@ -2,11 +2,13 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
 import { subscribePreferences } from './preferences.js';
-import { findSavedLevel, loadLevelCollection, loadLevelRuns } from './levels/collection.js';
+import { findSavedLevel, loadLevelRuns } from './levels/collection.js';
 import { loadGameSave, restoreMoves, saveGame, scoreRun } from './levels/run-score.js';
+import { difficultyLabel, DIFFICULTIES, rankedDifficulty } from './puzzle/difficulty.js';
+import { pickQuickPuzzle } from './puzzle/pick-quick.js';
 import { buildPuzzle, previewPuzzle } from './puzzle/index.js';
 import { availableSlides, hasEscaped, moveBlock, slideLimit, TARGET_ID } from './puzzle/rules.js';
-import { DEEP_SLICE_VERSION, SLICE_VERSION, newSeed, normalizeSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
+import { DEEP_SLICE_VERSION, readSpec, writeSpec } from './puzzle/spec.js';
 import { BoardView } from './ui/board-view.js';
 import { pieceLabel } from './ui/piece-label.js';
 import { gameMarkup, winMarkup } from './ui/game-markup.js';
@@ -16,7 +18,10 @@ import { playPuzzleSound } from './ui/puzzle-audio.js';
 document.querySelector('#app').innerHTML = gameMarkup;
 
 const byId = id => document.getElementById(id);
-const seedInput = byId('seed');
+const initialParams = new URLSearchParams(location.search);
+let quickTier = Object.hasOwn(DIFFICULTIES, initialParams.get('quick')) ? initialParams.get('quick') : '';
+let soloSearch;
+const recentSeeds = [];
 const pieceSelect = byId('piece');
 const moveButtons = [...document.querySelectorAll('[data-axis]')];
 let history = [];
@@ -25,9 +30,8 @@ let future = [];
 let palette;
 let sound;
 const view = new BoardView(byId('board'), {
-  overlay: winMarkup, onSelect: selectPiece, onSlide: slide, onInvalid: piece => playSound('blocked', piece),
+  overlay: winMarkup, canSlide: () => !soloSearch, onSelect: selectPiece, onSlide: slide, onInvalid: piece => playSound('blocked', piece),
 });
-let spec;
 let board;
 let initial;
 let selected = null;
@@ -63,8 +67,17 @@ function pieceName(piece) {
 
 function renderScore(won) {
   const targetElement = byId('move-target');
-  targetElement.textContent = target ?? (targetWorker ? '…' : '—');
-  targetElement.title = target ? 'Verified shortest solution' : targetWorker ? 'Checking the shortest solution' : 'Shortest solution unavailable';
+  const checking = target == null && Boolean(targetWorker);
+  const value = byId('move-target-value');
+  value.textContent = target ?? '—';
+  value.hidden = checking;
+  byId('par-loader').hidden = !checking;
+  byId('par-status').hidden = !checking;
+  const tier = rankedDifficulty(target) || quickTier;
+  document.documentElement.dataset.difficulty = tier;
+  byId('game-difficulty').hidden = !tier;
+  byId('game-difficulty').textContent = difficultyLabel(tier);
+  targetElement.title = target ? 'Verified shortest solution' : checking ? 'Checking the shortest solution' : 'Shortest solution unavailable';
   const bestScore = scoreRun(target, bestMoves);
   const best = byId('best-score');
   best.hidden = bestScore === null;
@@ -165,14 +178,17 @@ function selectPiece(id, options) {
   updateInterface();
 }
 
-function loadPuzzle(nextSpec, preparedLayout) {
+function loadPuzzle(nextSpec) {
   const deep = nextSpec.version === DEEP_SLICE_VERSION;
-  const layout = preparedLayout ?? (deep ? previewPuzzle(nextSpec) : null);
+  const layout = deep ? previewPuzzle(nextSpec) : null;
   if (deep && !layout.preflight.passed) {
-    if (!initial) loadPuzzle(readSpec(new URLSearchParams()));
+    if (!initial) {
+      quickTier = '';
+      loadPuzzle(readSpec(new URLSearchParams()));
+    }
     const note = byId('seed-note');
     note.hidden = false;
-    note.textContent = 'No deep layout for that seed. Try a different seed or pick a ranked level.';
+    note.textContent = 'That puzzle could not be loaded. Choose a level or start a new Quick Play puzzle.';
     return;
   }
   const candidate = layout?.board ?? buildPuzzle(nextSpec);
@@ -180,57 +196,61 @@ function loadPuzzle(nextSpec, preparedLayout) {
   targetWorker?.terminate();
   targetWorker = null;
   saveStatus.hidden = true;
-  spec = nextSpec;
-  gameKey = writeSpec(spec);
+  gameKey = writeSpec(nextSpec);
   initial = candidate;
-  const ranked = findSavedLevel(spec);
+  const ranked = findSavedLevel(nextSpec);
+  byId('shuffle').textContent = quickTier ? 'New puzzle' : ranked ? 'Next level' : 'Play menu';
+  byId('win-next').textContent = quickTier ? 'Next puzzle' : ranked ? 'Next level' : 'Play menu';
   const saved = loadGameSave(gameKey);
   target = layout?.depth ?? ranked?.depth ?? saved.target;
   bestMoves = saved.bestMoves;
   ({ board, history, moves } = restoreMoves(initial, saved.moves));
   future = [];
   selected = null;
-  seedInput.value = board.seed;
+  if (quickTier) recentSeeds.push(board.seed);
   pieceSelect.replaceChildren(new Option('Select a block', ''), ...board.pieces.map(piece => new Option(pieceName(piece), piece.id)));
   view.setBoard(board, { animateEntrance: true });
   verifyTarget();
   updateInterface();
-  const note = byId('seed-note');
-  const defaults = specDefaults(spec.version);
-  const custom = Object.keys(defaults).some(key => spec.constraints[key] !== defaults[key]);
-  if (spec.version === DEEP_SLICE_VERSION) note.textContent = 'Deep slices';
-  else if (spec.version === SLICE_VERSION) note.textContent = 'Sliced layout';
-  else note.textContent = spec.version === 1 ? 'Classic layout' : 'Using custom generator settings';
-  note.hidden = spec.version === 2 && !custom;
-  byId('lab-link').href = writeSpec({ ...spec, version: spec.version === 1 ? 2 : spec.version }, '/lab/');
-  window.history.replaceState(null, '', gameKey);
+  byId('seed-note').hidden = true;
+  window.history.replaceState(null, '', quickTier ? `${gameKey}&quick=${quickTier}` : gameKey);
 }
 
-function randomPuzzle() {
-  const version = spec.version === 1 ? SLICE_VERSION : spec.version;
-  if (version === 2) {
-    loadPuzzle({ version, seed: newSeed(), constraints: spec.constraints });
+function setGenerating(busy) {
+  byId('game-generating').hidden = !busy;
+  byId('shuffle').disabled = busy;
+  byId('win-next').disabled = busy;
+}
+
+async function nextPuzzle(event) {
+  if (soloSearch) return;
+  if (!quickTier) {
+    const run = loadLevelRuns().find(candidate => candidate.batch.top.some(level => writeSpec(level) === gameKey));
+    const cards = run?.batch.top ?? [];
+    const current = cards.findIndex(level => writeSpec(level) === gameKey);
+    if (current >= 0 && cards.length > 1) loadPuzzle(cards[(current + 1) % cards.length]);
+    else location.assign(run ? '/levels/' : '/');
     return;
   }
-  const rankedRun = loadLevelRuns().find(run => run.batch.top.some(level => writeSpec(level) === gameKey));
-  const cards = rankedRun?.batch.top ?? [];
-  const current = cards.findIndex(level => writeSpec(level) === gameKey);
-  if (current >= 0 && cards.length > 1) {
-    loadPuzzle(cards[(current + 1) % cards.length]);
-    return;
+  const pending = new AbortController();
+  const trigger = event?.currentTarget;
+  soloSearch = pending;
+  view.cancelDrag();
+  setGenerating(true);
+  byId('game-cancel-search').focus({ preventScroll: true });
+  const level = await pickQuickPuzzle(quickTier, { signal: pending.signal, excludedSeeds: recentSeeds });
+  if (soloSearch !== pending) return;
+  soloSearch = null;
+  setGenerating(false);
+  if (level) {
+    loadPuzzle(level);
+    view.scene?.canvas.focus({ preventScroll: true });
+  } else {
+    const note = byId('seed-note');
+    note.textContent = 'A puzzle wasn’t found. Try New puzzle again.';
+    note.hidden = false;
+    trigger?.focus({ preventScroll: true });
   }
-  const constraints = spec.version === 1 ? specDefaults(version) : spec.constraints;
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const next = { version, seed: newSeed(), constraints };
-    const layout = previewPuzzle(next);
-    if (layout.preflight.passed) {
-      loadPuzzle(next, layout);
-      return;
-    }
-  }
-  const note = byId('seed-note');
-  note.hidden = false;
-  note.textContent = 'The new seeds failed the slice checks. Adjust the settings in the lab.';
 }
 
 function restart() {
@@ -258,6 +278,7 @@ function rewind(count) {
 }
 
 function slide(id, axis, distance) {
+  if (soloSearch) return;
   const moved = moveBlock(board, id, axis, distance);
   const piece = board.pieces.find(item => item.id === id);
   if (!moved) {
@@ -284,9 +305,11 @@ function slide(id, axis, distance) {
   }
 }
 
-byId('seed-form').addEventListener('submit', event => {
-  event.preventDefault();
-  loadPuzzle({ ...spec, seed: normalizeSeed(seedInput.value, spec.seed) });
+byId('game-cancel-search').addEventListener('click', () => {
+  soloSearch?.abort();
+  soloSearch = null;
+  setGenerating(false);
+  (hasEscaped(board) ? byId('win-next') : byId('shuffle')).focus({ preventScroll: true });
 });
 pieceSelect.addEventListener('change', () => {
   view.cancelDrag();
@@ -302,7 +325,7 @@ for (const button of moveButtons) {
     slide(selected, Number(button.dataset.axis), Number(button.dataset.direction));
   });
 }
-for (const id of ['shuffle', 'win-next']) byId(id).addEventListener('click', randomPuzzle);
+for (const id of ['shuffle', 'win-next']) byId(id).addEventListener('click', nextPuzzle);
 for (const id of ['reset', 'win-replay']) byId(id).addEventListener('click', restart);
 byId('undo').addEventListener('click', () => rewind(moves.length - 1));
 timeline.addEventListener('input', () => rewind(timeline.valueAsNumber));
@@ -310,7 +333,7 @@ byId('help-open').addEventListener('click', () => byId('help').showModal());
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape') view.cancelDrag();
   if (event.defaultPrevented || event.repeat || event.altKey || event.shiftKey
-    || event.target.closest('input,select,textarea,dialog,[contenteditable]') || byId('help').open) return;
+    || event.target.closest('input,select,textarea,dialog,[contenteditable]') || soloSearch || byId('help').open) return;
   const key = event.key.toLowerCase();
   if (key === 'z' || (key === 'backspace' && !event.ctrlKey && !event.metaKey)) {
     event.preventDefault();
@@ -318,9 +341,7 @@ window.addEventListener('keydown', event => {
   } else if (!event.ctrlKey && !event.metaKey) {
     if (key === 'q' || key === 'e') view.cycleCamera(key === 'q' ? -1 : 1);
     if (key === 'r' && hasEscaped(board)) restart();
-    if (key === 'enter' && hasEscaped(board) && !event.target.closest('button,a')) randomPuzzle();
+    if (key === 'enter' && hasEscaped(board) && !event.target.closest('button,a')) nextPuzzle();
   }
 });
-const initialParams = new URLSearchParams(location.search);
-const featured = initialParams.size === 0 ? loadLevelCollection().top[0] : null;
-loadPuzzle(featured ?? readSpec(initialParams, { classicLinks: true }));
+loadPuzzle(readSpec(initialParams, { classicLinks: true }));

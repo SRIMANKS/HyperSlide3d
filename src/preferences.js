@@ -1,3 +1,4 @@
+import { normalizeBattleProfile } from './battle/profile.js';
 import { defaultPalette, palettes } from './palettes.js';
 import { planes } from './ui/axes.js';
 
@@ -32,6 +33,7 @@ export const exitGlows = {
 };
 const glowColors = { amber: '#ffcf56', mint: '#7eeaba', ice: '#8dccff' };
 export const defaultPreferences = Object.freeze({
+  ...normalizeBattleProfile(),
   appearance: 'standard',
   ...appearancePresets.standard.options,
   exitGlow: 'amber',
@@ -47,6 +49,7 @@ export const defaultPreferences = Object.freeze({
 function normalize(input) {
   const requestedPalette = input.palette ?? { blue: 'coast', teal: 'fern' }[input.accent];
   return Object.freeze({
+    ...normalizeBattleProfile(input),
     appearance: Object.hasOwn(appearancePresets, input.appearance) ? input.appearance : defaultPreferences.appearance,
     palette: Object.hasOwn(palettes, requestedPalette) ? requestedPalette : defaultPalette,
     boardBackground: Object.hasOwn(boardBackgrounds, input.boardBackground)

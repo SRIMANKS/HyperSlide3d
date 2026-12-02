@@ -39,7 +39,7 @@ function boardMarkup(previewOnly, overlay) {
         ${previewOnly ? '' : `
           <div class="slide-hint"><span class="gesture-icon">${icon('cube')}</span><span><strong>Drag a block</strong> to slide it</span></div>
           <div class="orbit-hint" hidden><span><strong>Orbit is on.</strong> Turn it off to slide blocks.</span></div>
-          <div><span class="gesture-icon">${icon('orbit')}</span><span><kbd>Ctrl</kbd> + drag to orbit</span></div>
+          <div class="orbit-shortcut"><span class="gesture-icon">${icon('orbit')}</span><span><kbd>Ctrl</kbd> + drag to orbit</span></div>
         `}
         <div class="footer-exit"><span class="exit-square"></span><span>Exit</span></div>
       </div>

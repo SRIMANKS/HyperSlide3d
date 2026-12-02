@@ -1,3 +1,4 @@
+import { depthLabel, DIFFICULTIES, normalPuzzle } from '../puzzle/difficulty.js';
 import { SLICE_VERSION, writeSpec } from '../puzzle/spec.js';
 import { isSavedRun, makeSavedRun } from './archive-format.js';
 import curated from './curated.json' with { type: 'json' };
@@ -5,13 +6,19 @@ import deepArchive from './deep-collection.json' with { type: 'json' };
 import mediumArchive from './medium-collection.json' with { type: 'json' };
 import medium75Archive from './medium-75-collection.json' with { type: 'json' };
 
+import normal from './normal-collection.json' with { type: 'json' };
+
 const prefix = `blox-ranked-run-v${SLICE_VERSION}:`;
 const legacyKey = `blox-levels-v${SLICE_VERSION}`;
 const builtIn = { id: 'built-in-clear', savedAt: null, batch: curated };
-const builtInDeep = { ...deepArchive.runs[0], savedAt: null, collection: 'hard', title: 'Hard collection (52–67 moves)' };
-const builtInMedium = { ...mediumArchive.runs[0], savedAt: null, collection: 'medium', title: 'Medium collection (20–35 moves)' };
-const builtInMedium75 = { ...medium75Archive.runs[0], savedAt: null, collection: 'medium-75', title: 'Medium at 75% fill (20–34 moves)' };
-const builtIns = [builtIn, builtInDeep, builtInMedium, builtInMedium75];
+const builtInDeep = { ...deepArchive.runs[0], savedAt: null, collection: 'hard', title: 'Very Hard collection (52–67 moves)' };
+const builtInMedium = { ...mediumArchive.runs[0], savedAt: null, collection: 'medium', title: 'Classic collection (20–35 moves)' };
+const builtInMedium75 = { ...medium75Archive.runs[0], savedAt: null, collection: 'medium-75', title: '75% fill collection (20–34 moves)' };
+const normalRuns = Object.entries(DIFFICULTIES).map(([tier, { label, depth }]) => ({
+  id: `built-in-${tier}`, savedAt: null, collection: `normal-${tier}`, title: `${label} · ${depthLabel(depth)}`,
+  batch: { complete: true, top: normal[tier].map(level => ({ ...normalPuzzle(tier, level.seed), ...level })) },
+}));
+const builtIns = [...normalRuns, builtIn, builtInMedium, builtInMedium75, builtInDeep];
 const builtInIds = new Set(builtIns.map(run => run.id));
 const memory = new Map();
 

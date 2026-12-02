@@ -1,29 +1,23 @@
 import { axes } from './axes.js';
 import { icon } from './icons.js';
-import { header } from './shared.js';
+import { header, loadingMark } from './shared.js';
 
 export const gameMarkup = `
   ${header('game', '<button class="help-button" id="help-open" aria-label="How to play">Help</button>')}
   <main class="workspace">
     <aside class="sidebar" aria-label="Puzzle controls">
       <div class="intro">
-        <h1>Escape the cube</h1>
+        <div class="game-title">
+          <h1>Escape the cube</h1><span class="difficulty-text" id="game-difficulty" hidden></span>
+        </div>
         <p>Slide the target cube through the marked exit.</p>
       </div>
 
-      <form class="seed-form" id="seed-form">
-        <label for="seed">Puzzle seed</label>
-        <div class="seed-row">
-          <input id="seed" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Puzzle seed">
-          <button class="button load-button" type="submit">Load</button>
-          <button class="button square shuffle-button" id="shuffle" type="button" title="Generate a new puzzle" aria-label="Generate a new puzzle">${icon('shuffle')}</button>
-        </div>
-        <p class="seed-note" id="seed-note" hidden></p>
-      </form>
-
       <div class="stats" aria-label="Puzzle stats">
         <div><span class="field-label">Moves</span><strong class="move-count" id="moves">00</strong></div>
-        <div><span class="field-label">Par</span><strong class="move-count" id="move-target" aria-live="polite">—</strong></div>
+        <div><span class="field-label">Par</span><strong class="move-count move-target" id="move-target" aria-live="polite">
+          ${loadingMark('par-loader')}<span id="move-target-value">—</span><span class="sr-only" id="par-status" hidden>Checking par</span>
+        </strong></div>
       </div>
 
       <p class="game-record" id="best-score" hidden></p>
@@ -32,7 +26,9 @@ export const gameMarkup = `
       <div class="actions">
         <button class="button" id="undo">${icon('undo')} Undo</button>
         <button class="button" id="reset">${icon('reset')} Restart</button>
+        <button class="button" id="shuffle" type="button">New puzzle</button>
       </div>
+      <p class="seed-note" id="seed-note" role="status" hidden></p>
       <div class="game-assists">
         <div class="move-timeline" id="timeline" hidden>
           <label for="move-timeline">Move history</label><span id="timeline-count"></span>
@@ -61,7 +57,7 @@ export const gameMarkup = `
       </details>
     </aside>
 
-    <div id="board" class="board-slot"></div>
+    <div id="board" class="board-slot board-slot--play"></div>
   </main>
 
   <dialog id="help">
@@ -82,6 +78,11 @@ export const gameMarkup = `
 `;
 
 export const winMarkup = `
+  <div class="game-generating" id="game-generating" hidden>
+    ${loadingMark()}
+    <p role="status">Generating a puzzle…</p>
+    <button class="button" id="game-cancel-search" type="button">Cancel</button>
+  </div>
   <section class="win-card" id="win-overlay" aria-label="Puzzle result" hidden>
     <span class="win-icon" id="win-icon">${icon('check')}</span>
     <div class="win-result" role="status">
