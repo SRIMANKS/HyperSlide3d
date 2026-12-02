@@ -2,7 +2,6 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import './style.css';
 import './lab.css';
-import { bindLevelSearch, levelSearchMarkup } from './levels/lab-search.js';
 import { loadLevelCollection } from './levels/collection.js';
 import { PREFLIGHT_REASONS } from './puzzle/slices/preflight.js';
 import { REJECTION_LABELS } from './puzzle/chambers/policy.js';
@@ -11,6 +10,9 @@ import { generateDeepLayout } from './puzzle/slices/deep-generator.js';
 import { volume } from './puzzle/generation-tools.js';
 import { TARGET_ID } from './puzzle/rules.js';
 import { BLOCK_VOLUMES, DEFAULT_CONSTRAINTS, DEEP_DEPTH_RANGE, DEEP_FILL_RANGE, DEEP_SLICE_VERSION, FACES, LIMITS, SHAPES, SLICE_VERSION, newSeed, readSpec, specDefaults, writeSpec } from './puzzle/spec.js';
+import { writePuzzleLink } from './puzzle/share-link.js';
+import { bindExplore, exploreFields, exploreMarkup } from './ui/lab-explore.js';
+import { copyPuzzleLink } from './ui/copy-puzzle-link.js';
 import { BoardView } from './ui/board-view.js';
 import { icon } from './ui/icons.js';
 import { SolverPanel, solverMarkup, solverPlayerMarkup } from './ui/solver-panel.js';
@@ -45,8 +47,12 @@ document.querySelector('#app').innerHTML = `
         <p>Build a board, solve it, and see how the search reached the exit.</p>
       </div>
 
+      <nav class="lab-mode" aria-label="Lab mode">
+        <button class="button" id="lab-mode-build" type="button" aria-pressed="true">Build</button>
+        <button class="button" id="lab-mode-explore" type="button" aria-pressed="false">Explore</button>
+      </nav>
       <form class="lab-form" id="lab-form">
-        <div class="lab-field">
+        <div class="lab-field" id="lab-seed-field">
           <label for="lab-seed">Seed</label>
           <div class="seed-row lab-seed-row">
             <input id="lab-seed" name="seed" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="seed-help">
@@ -65,8 +71,9 @@ document.querySelector('#app').innerHTML = `
           <p class="field-hint" id="strategy-hint"></p>
         </div>
 
-        <details class="lab-disclosure">
-          <summary>Layout settings</summary>
+        ${exploreFields}
+        <details class="lab-disclosure" id="lab-layout-settings">
+          <summary>Layout constraints</summary>
           <div class="lab-options">
         <fieldset>
           <legend>Block volume</legend>
@@ -102,11 +109,12 @@ document.querySelector('#app').innerHTML = `
         <button class="button" type="button" id="lab-defaults">Reset layout settings</button>
           </div>
         </details>
-        <div class="lab-form-actions">
+        <div class="lab-form-actions" id="lab-build-actions">
           <button class="button primary" type="submit">Build board</button>
-          <button class="button" type="button" id="lab-copy">Copy board link</button>
+          <button class="button" type="button" id="lab-copy">Copy puzzle link</button>
         </div>
         <p class="field-hint" id="lab-form-status" role="status"></p>
+        <input class="puzzle-share-url" id="lab-share-url" type="text" aria-label="Puzzle link" readonly hidden>
       </form>
     </aside>
 
@@ -115,7 +123,7 @@ document.querySelector('#app').innerHTML = `
         <div><h2>Layout preview</h2><p id="preview-seed"></p></div>
         <div class="lab-preview-actions">
           <a class="button" href="#lab-solver">Solver</a>
-          <a class="button" id="play-layout" href="/">Play board</a>
+          <a class="button" id="play-layout" target="_blank" rel="noopener">Play board</a>
         </div>
       </div>
       <div id="lab-board"></div>
@@ -123,7 +131,6 @@ document.querySelector('#app').innerHTML = `
 
       <p class="lab-result-note" id="layout-note" role="status"></p>
       ${solverMarkup}
-      ${levelSearchMarkup}
       <details class="lab-disclosure lab-board-details">
         <summary>Board details</summary>
       <section class="lab-metrics" aria-label="Generated layout stats">
@@ -138,6 +145,7 @@ document.querySelector('#app').innerHTML = `
       </section>
       </details>
     </div>
+    ${exploreMarkup}
   </main>
 `;
 
@@ -146,15 +154,43 @@ const form = byId('lab-form');
 const playLink = byId('play-layout');
 const view = new BoardView(byId('lab-board'), { previewOnly: true });
 const initialParams = new URLSearchParams(location.search);
+const initialMode = initialParams.get('mode') === 'explore';
+initialParams.delete('mode');
 const featured = initialParams.size === 0 ? loadLevelCollection().top[0] : null;
 const previewSpec = featured ?? readSpec(initialParams);
 const controls = Object.fromEntries([...form.elements].filter(input => input.name).map(input => [input.name, input]));
 let currentPreflight;
 let rankingMode;
 let fallbackBoard;
+let exploring = false;
 const solver = new SolverPanel(document.querySelector('.solver-panel'), byId('solution-player'), view, {
   onValidation: renderValidation,
 });
+
+function readFormSpec() {
+  return readSpec(new URLSearchParams(new FormData(form)));
+}
+
+const explore = bindExplore(readFormSpec);
+function setMode(value) {
+  exploring = value;
+  byId('lab-mode-build').setAttribute('aria-pressed', String(!value));
+  byId('lab-mode-explore').setAttribute('aria-pressed', String(value));
+  byId('lab-seed-field').hidden = value;
+  byId('lab-build-actions').hidden = value;
+  byId('lab-results').hidden = value;
+  byId('lab-explore').hidden = !value;
+  byId('explore-filters').hidden = !value;
+  byId('explore-filters').disabled = !value;
+  byId('lab-share-url').hidden = true;
+  byId('lab-form-status').textContent = '';
+  if (value) byId('lab-layout-settings').open = true;
+
+  const url = new URL(location.href);
+  if (value) url.searchParams.set('mode', 'explore');
+  else url.searchParams.delete('mode');
+  window.history.replaceState(null, '', url);
+}
 
 function updateSlider(input) {
   const label = byId(`${input.name}-value`);
@@ -227,8 +263,7 @@ function renderVolumes(pieces) {
 }
 
 function generatePreview(prepared) {
-  const data = new FormData(form);
-  const spec = readSpec(new URLSearchParams(data));
+  const spec = readFormSpec();
   const { board, stats, preflight, depth } = prepared ?? previewPuzzle(spec);
   const deep = spec.version === DEEP_SLICE_VERSION;
   const sliced = deep || spec.version === SLICE_VERSION;
@@ -238,12 +273,14 @@ function generatePreview(prepared) {
   applyValues(spec);
   view.setBoard(board);
   if (fallbackBoard) playLink.removeAttribute('href');
-  else playLink.href = writeSpec(spec);
+  else playLink.href = writePuzzleLink(spec);
   playLink.setAttribute('aria-disabled', String(fallbackBoard));
   solver.setLayout(board, { mode: rankingMode, preflight, unavailable: fallbackBoard });
-  window.history.replaceState(null, '', writeSpec(spec, '/lab/'));
+  const labPath = writeSpec(spec, '/lab/');
+  window.history.replaceState(null, '', exploring ? `${labPath}&mode=explore` : labPath);
   byId('preview-seed').textContent = `${spec.seed} (${board.exit.face} exit)`;
   byId('lab-form-status').textContent = '';
+  byId('lab-share-url').hidden = true;
   byId('lab-copy').disabled = fallbackBoard;
   byId('placed-count').textContent = stats.blocks;
   const fill = Math.round(100 * stats.occupiedCells / stats.totalCells);
@@ -264,11 +301,13 @@ function generatePreview(prepared) {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (exploring) { explore.start(); return; }
   generatePreview();
   if (matchMedia('(max-width: 690px)').matches) byId('lab-results').scrollIntoView({ block: 'start' });
 });
 form.addEventListener('input', event => {
   const { name } = event.target;
+  if (!name) return;
   if (event.target.type === 'range') updateSlider(event.target);
   if (name === 'v') {
     const version = Number(controls.v.value);
@@ -280,7 +319,8 @@ form.addEventListener('input', event => {
     if (name === 'minCells') controls.maxCells.value = controls.minCells.value;
     if (name === 'maxCells') controls.minCells.value = controls.maxCells.value;
   }
-  byId('lab-form-status').textContent = 'Build board to apply these changes.';
+  byId('lab-form-status').textContent = exploring
+    ? 'The next search will use these constraints.' : 'Build board to apply these changes.';
 });
 byId('lab-shuffle').addEventListener('click', () => {
   const spec = readSpec(new URLSearchParams(new FormData(form)));
@@ -296,14 +336,10 @@ byId('lab-shuffle').addEventListener('click', () => {
   } else controls.seed.value = newSeed();
   generatePreview();
 });
-byId('lab-copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(location.href);
-    byId('lab-form-status').textContent = 'Link to the preview board copied.';
-  } catch {
-    byId('lab-form-status').textContent = 'Copy the address from your browser to share this board.';
-  }
-});
+byId('lab-copy').addEventListener('click', () =>
+  copyPuzzleLink(playLink.href, byId('lab-share-url'), byId('lab-form-status')));
+byId('lab-mode-build').addEventListener('click', () => setMode(false));
+byId('lab-mode-explore').addEventListener('click', () => setMode(true));
 byId('lab-defaults').addEventListener('click', () => {
   const version = Number(controls.v.value);
   applyValues({
@@ -311,10 +347,10 @@ byId('lab-defaults').addEventListener('click', () => {
     seed: controls.seed.value,
     constraints: specDefaults(version),
   });
-  generatePreview();
+  if (!exploring) generatePreview();
 });
 controls.scramble.value = DEFAULT_CONSTRAINTS.scramble;
 applyValues(previewSpec);
 generatePreview();
 
-bindLevelSearch(() => readSpec(new URLSearchParams(new FormData(form))));
+setMode(initialMode);

@@ -69,7 +69,7 @@ export class BoardInput {
       this.drag = {
         type: 'block', pointer, x, y, piece, axes: this.scene.screenAxes(), limits, axis: null, steps: 0,
       };
-      if (!limits.some(({ negative, positive }) => negative || positive)) this.onBlocked(this.blockedMessage());
+      if (!limits.some(({ negative, positive }) => negative || positive)) this.onBlocked?.(this.blockedMessage());
     }
     playfield.dataset.drag = this.drag.type;
   }
@@ -156,7 +156,7 @@ export class BoardInput {
     } else {
       this.scene.updateBoard(this.view.board);
       if (commit && drag.blocked) {
-        this.onBlocked(this.blockedMessage(drag));
+        this.onBlocked?.(this.blockedMessage(drag));
         this.onInvalid?.(drag.piece);
       }
     }

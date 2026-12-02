@@ -2,19 +2,19 @@ import { icon } from './icons.js';
 import '../preferences.js';
 
 const navigation = [
-  ['game', '/', 'Play'],
-  ['battle', '/battle/', 'Battle'],
-  ['levels', '/levels/', 'Levels'],
-  ['settings', '/settings/', 'Settings'],
+  ['game', '/', 'Play', 'play'],
+  ['battle', '/battle/', 'Battle', 'battle'],
+  ['levels', '/levels/', 'Levels', 'levels'],
+  ['settings', '/settings/', 'Settings', 'sliders'],
 ];
 
 export function header(current, actions = '') {
-  const links = navigation.map(([page, href, label]) => {
-    return `<a href="${href}"${page === current ? ' aria-current="page"' : ''}>${label}</a>`;
+  const links = navigation.map(([page, href, label, symbol]) => {
+    return `<a href="${href}"${page === current ? ' aria-current="page"' : ''}>${icon(symbol)}<span>${label}</span></a>`;
   }).join('');
   return `
     <header class="header">
-      <a class="brand" href="/" aria-label="Hyperslide3D home">${icon('cube')} <strong>Hyperslide3D</strong></a>
+      <a class="brand" href="/" aria-label="Hyperslide3D home"><img src="/hyperslide.svg" alt="" width="30" height="30"><strong>Hyperslide3D</strong></a>
       <button class="header-menu" id="header-menu" type="button" aria-expanded="false" aria-controls="header-links">
         ${icon('menu')}${icon('close')}<span>Menu</span>
       </button>

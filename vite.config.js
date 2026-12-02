@@ -8,6 +8,7 @@ export default defineConfig({
         fileURLToPath(new URL('./index.html', import.meta.url)),
         fileURLToPath(new URL('./battle/index.html', import.meta.url)),
         fileURLToPath(new URL('./lab/index.html', import.meta.url)),
+        fileURLToPath(new URL('./puzzle/index.html', import.meta.url)),
         fileURLToPath(new URL('./levels/index.html', import.meta.url)),
         fileURLToPath(new URL('./settings/index.html', import.meta.url)),
       ],

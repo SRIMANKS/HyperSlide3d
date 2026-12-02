@@ -1,0 +1,38 @@
+.challenge-page {
+  width: min(100% - 48px, 1060px);
+  margin: 18px auto 28px;
+}
+.challenge-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  margin-bottom: 12px;
+}
+.challenge-title, .challenge-controls, .challenge-counter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.challenge-title h1 { font: 690 clamp(22px, 4vw, 34px) / 1.05 var(--display); letter-spacing: -.045em; }
+.challenge-controls { gap: 6px; flex-wrap: wrap; }
+.challenge-counter { margin-inline-end: 5px; color: var(--muted); font-size: 13px; }
+.challenge-counter output { font: 700 23px / 1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+.challenge-page .playfield { height: clamp(390px, calc(100svh - 180px), 750px); }
+.challenge-keys { max-width: 400px; }
+.challenge-keys select {
+  min-height: 40px;
+  width: 100%;
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius);
+  color: var(--ink);
+  background: var(--surface);
+}
+.challenge-page > p { color: var(--muted); margin-top: 6px; }
+@media (max-width: 740px) {
+  .challenge-page { width: 100%; margin-top: 10px; }
+  .challenge-header, .challenge-keys, .challenge-page > :is(h1, p) { margin-inline: var(--phone-gutter); }
+  .challenge-controls { justify-content: space-between; }
+  .challenge-page .playfield { height: clamp(355px, calc(100svh - 130px), 670px); }
+}

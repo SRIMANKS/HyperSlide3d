@@ -60,7 +60,7 @@ Space Grotesk sets headings and numeric board readouts. Inter handles settings, 
 
 ## Layout
 
-Play opens on a split workbench. The left side holds the solo difficulty and Quick Play controls, while sliding pieces on the right demonstrate the exit lane. Battle and Levels occupy ruled rows below. The sculpture rests when reduced motion is enabled. Puzzle links open directly into the larger playfield. Settings pairs the same live board with ruled groups of controls. Lab and Levels use the same header, button shapes, and board surface. On narrow screens, the playfield and settings preview run above their controls.
+Play opens on a split workbench. The left side holds the solo difficulty and Quick Play controls, while the game renderer replays a legal solution on the right. Battle and Levels occupy ruled rows below. The preview pauses offscreen and shows a still board when reduced motion is enabled. Puzzle links open directly into the larger playfield. Settings pairs the same live board with ruled groups of controls. Lab and Levels use the same header, button shapes, and board surface. On narrow screens, the playfield and settings preview run above their controls.
 
 The Lab keeps seed strategy and board settings beside the preview. Solver results use a mirrored depth chart where cyan represents starting-board arrangements and gold represents exit patterns. The map distinguishes entries found from entries expanded and marks the two depths that meet on the solution.
 
@@ -72,7 +72,7 @@ A single key light casts shadows between blocks and onto the floor within the 3D
 
 ## Shapes and components
 
-Use 5 px corners for controls and 8 px for stage edges and dialogs. The shared wordmark and text navigation are flat, with an underline marking the current page. The stage defaults to graphite with dots. The player can also choose a black or paper background and a plain, graph paper, or ruled pattern.
+Use 5 px corners for controls and 8 px for stage edges and dialogs. A block-built H anchors the shared wordmark. Navigation pairs icons with text, with an underline marking the current page. The stage defaults to graphite with dots. The player can also choose a black or paper background and a plain, graph paper, or ruled pattern.
 
 Selecting a block lifts the brightness of its material. Locate and hints can reveal a blocked piece by fading foreground pieces. An outlined landing preview identifies a destination during an active drag. The block picker and axis buttons are available under Keyboard controls.
 
@@ -80,7 +80,7 @@ Selecting a block lifts the brightness of its material. Locate and hints can rev
 
 | Severity and ID | Evidence | Resolution |
 | --- | --- | --- |
-| P0, C1 | Code and render showed a diagonal gradient behind the wordmark. | Use the cube glyph and wordmark directly against the page. |
+| P0, C1 | Code and render showed a diagonal gradient behind the wordmark. | Use the block-built H and wordmark directly against the page. |
 | P1, C2 and SD9 | Code detected violet buttons and the slate ground as defaults. | Use neutral surfaces and reserve palette colors for the blocks. |
 | P1, K2 and K6 | The game, settings, and navigation repeated rounded containers and a badged logo. | Use rules to divide controls, a plain mark, and a restrained stage border. |
 | P1, SD5 | Game and settings headings ended in separate accented marks. | Set each heading as a single line of type or wrap it naturally. |

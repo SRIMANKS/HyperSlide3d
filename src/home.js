@@ -7,6 +7,7 @@ import { loadBattleSession } from './battle/session.js';
 import { depthLabel, DIFFICULTIES, preferredDifficulty, rememberDifficulty } from './puzzle/difficulty.js';
 import { pickQuickPuzzle } from './puzzle/pick-quick.js';
 import { writeSpec } from './puzzle/spec.js';
+import { icon } from './ui/icons.js';
 import { header, loadingMark } from './ui/shared.js';
 
 const params = new URLSearchParams(location.search);
@@ -30,38 +31,44 @@ document.querySelector('#app').innerHTML = `
             <div>${tierChoices}</div>
           </fieldset>
           <div class="home-play-actions">
-            <button class="button primary home-play" id="solo-start" type="submit">Quick Play</button>
+            <button class="button primary home-play" id="solo-start" type="submit">${icon('play')} Quick Play</button>
             <button class="button" id="solo-cancel" type="button" hidden>Cancel</button>
           </div>
           <div class="home-generation">${loadingMark('solo-loader')}<p id="solo-status" role="status"></p></div>
         </form>
       </div>
-      <div class="home-art board-surface" aria-hidden="true">
-        <div class="home-object">
-          <div class="home-tray">${'<i></i>'.repeat(16)}</div>
-          <div class="home-track"></div>
-          ${Array.from({ length: 6 }, () => '<div class="home-block"><i></i><i></i><i></i><i></i><i></i></div>').join('')}
-        </div>
+      <div class="home-art board-surface" id="home-demo">
+        <div class="home-preview-canvas" id="home-demo-canvas" aria-hidden="true"></div>
+        <div class="home-preview-loading" id="home-demo-loading" aria-hidden="true">${loadingMark()}</div>
+        <button class="button square home-preview-toggle" id="home-demo-toggle" type="button" hidden>
+          ${icon('pause')}${icon('play')}
+        </button>
       </div>
     </section>
     <section class="home-battle" aria-labelledby="home-battle-title">
-      <div><h2 id="home-battle-title">Battle</h2><p>Race through four puzzles with friends or a rival.</p></div>
+      <div class="home-mode-intro">
+        ${icon('battle')}
+        <div><h2 id="home-battle-title">Battle</h2><p>Race through four puzzles with friends or a rival.</p></div>
+      </div>
       <div class="home-battle-actions">
-        <a id="home-resume" class="button primary" href="/battle/" hidden>Resume Battle</a>
-        <a id="home-quick" class="button" href="/battle/?action=quick">Quick Match</a>
-        <a id="home-create" class="button" href="/battle/?action=create">Create room</a>
+        <a id="home-resume" class="button primary" href="/battle/" hidden>${icon('play')} Resume Battle</a>
+        <a id="home-quick" class="button" href="/battle/?action=quick">${icon('bolt')} Quick Match</a>
+        <a id="home-create" class="button" href="/battle/?action=create">${icon('room')} Create room</a>
       </div>
       <form id="home-join" class="home-join">
         <label for="home-code">Room code or invite link</label>
         <div class="seed-row">
           <input id="home-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-          <button class="button" type="submit">Join room</button>
+          <button class="button" type="submit">${icon('enter')} Join room</button>
         </div>
       </form>
     </section>
     <a class="home-levels" href="/levels/">
-      <div><h2>Levels</h2><p>Browse saved puzzles with verified solutions.</p></div>
-      <span>Browse Levels <span aria-hidden="true">↗</span></span>
+      <div class="home-mode-intro">
+        ${icon('levels')}
+        <div><h2>Levels</h2><p>Browse saved puzzles with verified solutions.</p></div>
+      </div>
+      <span class="home-levels-link">Browse Levels ${icon('arrow')}</span>
     </a>
   </main>
 `;
@@ -141,3 +148,11 @@ byId('home-join').addEventListener('submit', event => {
     code.reportValidity();
   }
 });
+
+import('./home-demo.js')
+  .then(({ mountHomeDemo }) => mountHomeDemo({
+    container: byId('home-demo-canvas'),
+    loading: byId('home-demo-loading'),
+    toggle: byId('home-demo-toggle'),
+  }))
+  .catch(() => { byId('home-demo').hidden = true; });

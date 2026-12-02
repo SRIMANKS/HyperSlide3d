@@ -5,7 +5,7 @@ import { BoardInput } from './board-input.js';
 import { drawAxes, planes } from './axes.js';
 import { icon } from './icons.js';
 
-function boardMarkup(previewOnly, overlay) {
+function boardMarkup(previewOnly, overlay, assists) {
   return `
     <section class="game" aria-label="${previewOnly ? 'Layout preview' : 'Puzzle board'}">
       <div class="playfield board-surface" data-orbit="${previewOnly}">
@@ -14,9 +14,11 @@ function boardMarkup(previewOnly, overlay) {
           <div class="board-size">4 × 4 × 4</div>
           <div class="view-tools">
             ${previewOnly ? '<button class="button preview-locate" aria-pressed="false">Locate target</button>' : `<button class="button orbit-button" aria-pressed="false" title="Toggle orbit mode">${icon('orbit')} Orbit</button>`}
-            <button class="button xray-button" type="button" aria-pressed="false" title="Show through blocked pieces and trace the exit lane">X-ray</button>
-            <button class="button layers-button" type="button" aria-pressed="false" title="Spread pieces by layer">Layers</button>
-            <button class="button square camera-view" type="button" title="Cycle camera views (Q / E)" aria-label="Cycle camera views">${icon('camera')}</button>
+            ${assists ? `
+              <button class="button xray-button" type="button" aria-pressed="false" title="Show through blocked pieces and trace the exit lane">X-ray</button>
+              <button class="button layers-button" type="button" aria-pressed="false" title="Spread pieces by layer">Layers</button>
+            ` : ''}
+            <button class="button square camera-view" type="button" title="Cycle camera views${assists ? ' (Q / E)' : ''}" aria-label="Cycle camera views">${icon('camera')}</button>
             <button class="button square center-view" title="Center the view" aria-label="Center the view">${icon('center')}</button>
           </div>
         </div>
@@ -31,7 +33,7 @@ function boardMarkup(previewOnly, overlay) {
             </div>
           `}
         </div>
-        ${previewOnly ? '' : '<p class="board-blocked" id="board-blocked" role="status" hidden></p>'}
+        ${previewOnly || !assists ? '' : '<p class="board-blocked" id="board-blocked" role="status" hidden></p>'}
         <span class="board-status" role="status"></span>
         ${overlay}
       </div>
@@ -48,8 +50,8 @@ function boardMarkup(previewOnly, overlay) {
 }
 
 export class BoardView {
-  constructor(root, { previewOnly = false, overlay = '', onSelect, onSlide, onInvalid, canSlide } = {}) {
-    root.innerHTML = boardMarkup(previewOnly, overlay);
+  constructor(root, { previewOnly = false, overlay = '', assists = true, onSelect, onSlide, onInvalid, canSlide } = {}) {
+    root.innerHTML = boardMarkup(previewOnly, overlay, assists);
     this.playfield = root.querySelector('.playfield');
     this.status = root.querySelector('.board-status');
     this.selected = null;
@@ -71,15 +73,15 @@ export class BoardView {
       container.classList.add('canvas-error');
       center.disabled = true;
       camera.disabled = true;
-      xrayButton.disabled = true;
-      this.layersButton.disabled = true;
+      if (xrayButton) xrayButton.disabled = true;
+      if (this.layersButton) this.layersButton.disabled = true;
       if (orbit) orbit.disabled = true;
       if (this.locate) this.locate.disabled = true;
       return;
     }
 
     this.input = new BoardInput(this, {
-      previewOnly, onSelect, onSlide, onInvalid, canSlide, onBlocked: message => this.flash(message),
+      previewOnly, onSelect, onSlide, onInvalid, canSlide, onBlocked: assists ? message => this.flash(message) : undefined,
     });
     this.locate?.addEventListener('click', () => {
       this.cancelDrag();
@@ -90,8 +92,8 @@ export class BoardView {
       this.scene.center();
     });
     camera.addEventListener('click', () => this.cycleCamera(1));
-    xrayButton.addEventListener('click', () => savePreferences({ xray: xrayButton.getAttribute('aria-pressed') === 'false' }));
-    this.layersButton.addEventListener('click', () => this.setLayerPeek(!this.scene.peek));
+    xrayButton?.addEventListener('click', () => savePreferences({ xray: xrayButton.getAttribute('aria-pressed') === 'false' }));
+    this.layersButton?.addEventListener('click', () => this.setLayerPeek(!this.scene.peek));
     orbit?.addEventListener('click', () => {
       this.cancelDrag();
       this.input.orbitMode = !this.input.orbitMode;
@@ -114,8 +116,9 @@ export class BoardView {
     let defaultPlane;
     subscribePreferences((preferences, palette) => {
       const { movePlane, xray } = preferences;
-      this.scene.setDisplay(boardAppearance(preferences, palette));
-      xrayButton.setAttribute('aria-pressed', String(xray));
+      const appearance = boardAppearance(preferences, palette);
+      this.scene.setDisplay({ ...appearance, xray: assists && xray });
+      xrayButton?.setAttribute('aria-pressed', String(xray));
       if (!previewOnly && movePlane !== defaultPlane) setPlane(movePlane);
       defaultPlane = movePlane;
     });
@@ -126,7 +129,7 @@ export class BoardView {
     this.board = board;
     this.selected = null;
     this.scene?.setBoard(board, options);
-    this.layersButton.setAttribute('aria-pressed', 'false');
+    this.layersButton?.setAttribute('aria-pressed', 'false');
     if (this.input) this.playfield.dataset.orbit = String(this.input.orbitMode);
     this.locate?.setAttribute('aria-pressed', 'false');
     this.input?.setHover(null);
@@ -148,7 +151,7 @@ export class BoardView {
   setLayerPeek(enabled) {
     this.cancelDrag();
     this.scene.setLayerPeek(enabled);
-    this.layersButton.setAttribute('aria-pressed', String(enabled));
+    this.layersButton?.setAttribute('aria-pressed', String(enabled));
     this.playfield.dataset.orbit = String(enabled || this.input.orbitMode);
   }
 
